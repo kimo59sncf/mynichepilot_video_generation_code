@@ -15,7 +15,8 @@ Trois fournisseurs ("providers"), choisis via `CONTENT_PROVIDER` (ou `--variatio
   • "saas"    : API « Social-Script-Genius » (POST /api/generate).
                Env : SAAS_API_URL / SAAS_PLATFORM / SAAS_DURATION.
 
-Tout échec => repli silencieux sur "static" : la production n'échoue jamais.
+Toute erreur de fournisseur est remontée explicitement : une demande IA ne retombe
+jamais silencieusement sur le template statique.
 =============================================================================
 """
 
@@ -23,9 +24,14 @@ import json
 import os
 import urllib.request
 import urllib.error
+from datetime import date, datetime, timedelta
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CACHE_FILE = os.path.join(BASE_DIR, "output", "_content_cache.json")
+
+
+class ContentGenerationError(RuntimeError):
+    """Erreur explicite de génération IA, sans repli silencieux au contenu fixe."""
 
 
 def _env(name, default=""):
@@ -85,15 +91,26 @@ _NARRATIVE = [
     ("Appel a l'action", "diagnostic gratuit sur mynichepilot.com, lancer son business"),
 ]
 
+_CUSTOM_NARRATIVE = [
+    ("Accroche", "probleme concret lie au sujet et promesse claire de la video"),
+    ("Probleme & solution", "obstacles reels de l'audience et solution directement actionnable"),
+    ("Conseils pratiques", "exemples, etapes ou demonstration concrete lies au sujet"),
+    ("Benefices", "transformation et resultats credibles pour l'audience"),
+    ("Appel a l'action", "prochaine etape simple et pertinente pour le sujet"),
+]
+
 _SYSTEM_PROMPT = (
     "Tu es un copywriter expert en publicites video courtes (format vertical 9:16). "
     "Tu reponds UNIQUEMENT avec un objet JSON valide, sans texte autour, sans ```. "
     "Le JSON doit respecter exactement cette forme : "
-    '{"sequences":[{"id":1,"title":"...","voice_text":"...","hashtags":["#..."]}, ...],'
-    '"campaign_hashtags":["#..."]}. '
+    '{"sequences":[{"id":1,"title":"...","visual_headline":"...",'
+    '"visual_points":["...","...","..."],"cta":"...",'
+    '"voice_text":"...","hashtags":["#..."]}, ...],"campaign_hashtags":["#..."]}. '
     "Le champ voice_text est un script de voix off naturel, fluide, pret a lire, "
-    "calibre pour durer exactement {duration} secondes (environ {words} mots en francais). "
-    "Chaque sequence est en francais courant."
+    "calibre pour la duree demandee (environ 2,4 mots par seconde en francais). "
+    "visual_headline est un titre percutant de 80 caracteres maximum. "
+    "visual_points contient trois textes courts et concrets de 70 caracteres maximum. "
+    "Le champ cta est rempli uniquement pour la sequence 5. Tout est en francais courant."
 )
 
 
@@ -130,47 +147,143 @@ def _post_json(url, payload, headers, timeout=60):
             pass
         raise urllib.error.URLError(f"HTTP {e.code}: {detail[:400]}") from e
 
-def _llm_generate(sequences):
-    """Fournisseur LLM : un seul appel renvoie les 5 séquences variées."""
+def _llm_chat_json(system_prompt, user_prompt):
+    """Appelle un LLM compatible OpenAI et exige une réponse JSON exploitable."""
     key = CONFIG["openai_api_key"]
     base = CONFIG["openai_base_url"].rstrip("/")
     model = CONFIG["openai_model"]
     if not key or not base:
-        return None
+        raise ContentGenerationError(
+            "LLM non configuré. Renseigne OPENAI_API_KEY et OPENAI_BASE_URL dans le fichier .env."
+        )
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    if CONFIG["openai_temperature"]:
+        try:
+            payload["temperature"] = float(CONFIG["openai_temperature"])
+        except ValueError:
+            pass
+    headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
+    try:
+        data = _post_json(base + "/chat/completions", payload, headers)
+        content = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
+    except Exception as exc:
+        raise ContentGenerationError(f"Le service LLM est indisponible : {exc}") from exc
+    parsed = _extract_json(content)
+    if not isinstance(parsed, dict):
+        raise ContentGenerationError("Le LLM n'a pas renvoyé un objet JSON valide.")
+    return parsed
 
-    user_parts = [f"Sujet : {CONFIG['topic']}", "Genere 5 sequences :"]
+
+def _llm_generate(sequences, topic=None):
+    """Fournisseur LLM : un seul appel renvoie les 5 séquences variées."""
+    subject = (topic or CONFIG["topic"]).strip()
+    custom_topic = bool(topic and topic.strip())
+    narrative = _CUSTOM_NARRATIVE if custom_topic else _NARRATIVE
+    user_parts = [f"Sujet : {subject}", "Genere 5 sequences entierement adaptees a ce sujet :"]
+    if custom_topic:
+        user_parts.append(
+            "Ne mentionne pas MyNichePilot ou NichePilot et n'utilise pas son discours commercial "
+            "par defaut, sauf si le sujet le demande. N'invente ni score, ni roadmap, ni produit."
+        )
     for s in sequences:
         dur = s.get("duration", 9)
         words = max(12, int(dur * 2.4))
-        idx = s["id"] - 1 if 0 <= s["id"] - 1 < len(_NARRATIVE) else 0
-        label, theme = _NARRATIVE[idx]
+        idx = s["id"] - 1 if 0 <= s["id"] - 1 < len(narrative) else 0
+        label, theme = narrative[idx]
         user_parts.append(
             f"Sequence {s['id']} — {label} ({theme}) : duree {dur}s (~{words} mots)."
         )
     user_prompt = "\n".join(user_parts) + "\nRenvoie le JSON attendu."
+    return _llm_chat_json(_SYSTEM_PROMPT, user_prompt)
 
-    payload = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
-    # `temperature` est omis par défaut : les modèles de raisonnement (série o/gpt-5)
-    # le rejettent (400). Activez-le via OPENAI_TEMPERATURE si votre modèle le supporte.
-    if CONFIG["openai_temperature"]:
+
+def suggest_topics(topic="", audience="", count=5):
+    """Propose des angles de vidéos exploitables immédiatement dans le studio."""
+    context = (topic or CONFIG["topic"]).strip()
+    target = (audience or "").strip()
+    system = (
+        "Tu es un strategie de contenus courts pour reseaux sociaux. "
+        "Reponds uniquement en JSON avec cette forme : "
+        '{"topics":[{"title":"...","angle":"...","hook":"..."}]}. '
+        "Les sujets sont specifiques, distincts, utiles et adaptés a des videos de 45 secondes."
+    )
+    user = f"Thematique : {context}\nAudience : {target or 'non precisee'}\nPropose {count} sujets en francais."
+    data = _llm_chat_json(system, user)
+    raw_topics = data.get("topics")
+    if not isinstance(raw_topics, list) or not raw_topics:
+        raise ContentGenerationError("Le LLM n'a renvoyé aucune proposition de sujet.")
+    topics = []
+    for item in raw_topics[:count]:
+        if isinstance(item, str):
+            item = {"title": item}
+        if not isinstance(item, dict) or not str(item.get("title") or "").strip():
+            continue
+        topics.append({
+            "title": str(item.get("title")).strip()[:180],
+            "angle": str(item.get("angle") or "").strip()[:400],
+            "hook": str(item.get("hook") or "").strip()[:300],
+        })
+    if not topics:
+        raise ContentGenerationError("Les propositions du LLM sont incompletes.")
+    return {"context": context, "topics": topics}
+
+
+def generate_weekly_calendar(topic="", audience="", start_date=None):
+    """Génère sept publications, du lundi au dimanche, avec angle et accroche."""
+    context = (topic or CONFIG["topic"]).strip()
+    target = (audience or "").strip()
+    if start_date:
         try:
-            payload["temperature"] = float(CONFIG["openai_temperature"])
-        except Exception:
-            pass
-    url = base + "/chat/completions"
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + key,
-    }
-    data = _post_json(url, payload, headers)
-    content = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
-    return _extract_json(content)
+            monday = datetime.strptime(start_date, "%Y-%m-%d").date()
+        except ValueError as exc:
+            raise ContentGenerationError("Date de début invalide ; format attendu : AAAA-MM-JJ.") from exc
+    else:
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+    days = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
+    system = (
+        "Tu es un strategie editorial expert des reseaux sociaux. Reponds uniquement en JSON : "
+        '{"posts":[{"day":"Lundi","topic":"...","title":"...","hook":"...",'
+        '"format":"...","cta":"...","hashtags":["#..."]}]}. '
+        "Fournis exactement sept posts varies et actionnables, un par jour, en francais. "
+        "Chaque topic doit pouvoir servir directement de brief pour une video verticale de 45 secondes."
+    )
+    user = (
+        f"Thematique : {context}\nAudience : {target or 'non precisee'}\n"
+        f"Semaine commencant le {monday.isoformat()}.\n"
+        "Construis le calendrier du lundi au dimanche avec des formats varies."
+    )
+    data = _llm_chat_json(system, user)
+    raw_posts = data.get("posts")
+    if not isinstance(raw_posts, list) or len(raw_posts) < 7:
+        raise ContentGenerationError("Le LLM doit renvoyer sept publications pour composer la semaine.")
+    posts = []
+    for index, item in enumerate(raw_posts[:7]):
+        if not isinstance(item, dict):
+            raise ContentGenerationError("Le calendrier LLM contient une publication invalide.")
+        current = monday + timedelta(days=index)
+        title = str(item.get("title") or item.get("topic") or "").strip()
+        subject = str(item.get("topic") or title).strip()
+        if not subject:
+            raise ContentGenerationError("Une publication du calendrier n'a pas de sujet.")
+        hashtags = item.get("hashtags") if isinstance(item.get("hashtags"), list) else []
+        posts.append({
+            "day": days[index],
+            "date": current.isoformat(),
+            "topic": subject[:500],
+            "title": (title or subject)[:180],
+            "hook": str(item.get("hook") or "").strip()[:300],
+            "format": str(item.get("format") or "Video verticale 9:16").strip()[:100],
+            "cta": str(item.get("cta") or "").strip()[:200],
+            "hashtags": [str(tag).strip()[:60] for tag in hashtags[:8] if str(tag).strip()],
+        })
+    return {"context": context, "start_date": monday.isoformat(), "posts": posts}
 
 
 def _split_script(script, n):
@@ -189,11 +302,11 @@ def _split_script(script, n):
     return [" ".join(parts[i:i + chunk_size]) for i in range(0, len(parts), chunk_size)]
 
 
-def _saas_generate(sequences):
+def _saas_generate(sequences, topic=None):
     """Fournisseur SaaS : POST /api/generate de Social-Script-Genius."""
     url = CONFIG["saas_api_url"].rstrip("/") + "/generate"
     payload = {
-        "prompt": CONFIG["topic"],
+        "prompt": (topic or CONFIG["topic"]).strip(),
         "platform": CONFIG["saas_platform"],
         "duration": CONFIG["saas_duration"],
         "language": "fr",
@@ -221,19 +334,18 @@ def _saas_generate(sequences):
     return result
 
 
-def generate_campaign(sequences):
-    """Retourne le contenu varié (dict) ou None (=> valeurs par défaut)."""
+def generate_campaign(sequences, topic=None):
+    """Retourne le contenu demandé ou lève une erreur explicite si l'IA échoue."""
     if not sequences:
         return None
     provider = CONFIG["provider"]
-    try:
-        if provider == "llm":
-            return _llm_generate(sequences)
-        if provider == "saas":
-            return _saas_generate(sequences)
-    except Exception as exc:
-        print(f"[content_generator] fournisseur '{provider}' indisponible ({exc}) — repli statique.")
-        return None
+    if provider == "llm":
+        return _llm_generate(sequences, topic=topic)
+    if provider == "saas":
+        try:
+            return _saas_generate(sequences, topic=topic)
+        except Exception as exc:
+            raise ContentGenerationError(f"Le fournisseur SaaS est indisponible : {exc}") from exc
     return None
 
 

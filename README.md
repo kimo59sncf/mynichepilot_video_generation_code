@@ -189,7 +189,9 @@ launch_interface.bat      # Lanceur double-clic Windows
 | `GET /api/health` | État des dépendances + FFmpeg + générateur |
 | `GET /api/config` | Séquences, palette, format (1080×1920 @ 30 FPS) |
 | `GET /api/status` | État du pipeline (idle / running / finished) |
-| `POST /api/run` | Lance une production (`sequence`, `skip_audio`, `output_dir`) |
+| `POST /api/run` | Lance une production (`sequence`, `skip_audio`, `output_dir`, `variation`, `topic`) |
+| `POST /api/content/topics` | Propose cinq sujets LLM (`topic`, `audience`) |
+| `POST /api/content/calendar` | Génère sept publications LLM (`topic`, `audience`, `start_date`) |
 | `POST /api/stop` | Interrompt la production en cours |
 | `GET /api/events` | Flux SSE des logs en temps réel |
 | `GET /api/videos` | Liste des MP4 générés |
@@ -211,14 +213,21 @@ Par défaut, le générateur produit **toujours le même script** (texte figé).
 
 ```bash
 # Via l'interface VIP : onglet "Studio" → "Contenu — variation IA"
-# Via la CLI :
-python generate_video_mynichepilot.py --variation llm
+# Via la CLI avec un sujet personnalisé :
+python generate_video_mynichepilot.py --variation llm --topic "5 conseils pour les artisans"
 python generate_video_mynichepilot.py --variation saas
 ```
 
+Le Studio permet aussi de saisir un sujet et une audience, de demander cinq propositions
+au LLM et de générer un calendrier de sept publications. Chaque proposition peut être
+reprise directement dans une production. Les campagnes LLM adaptent les textes visuels,
+la voix off, les sous-titres et les hashtags au sujet choisi.
+
 Le contenu généré remplace automatiquement les **titres**, la **voix off** (`voice_text`), les **sous-titres** et les **hashtags**. Il est mis en cache dans `output/_content_cache.json` (lu par `captions.py` pour afficher les bonnes légendes dans l'interface).
 
-En cas d'échec (pas de clé, réseau, JSON invalide), le générateur **replie silencieusement sur le contenu statique** : la production n'échoue jamais à cause du contenu.
+En cas d'échec (pas de clé, réseau, JSON invalide), la production IA s'arrête avec un
+message explicite au lieu de replier silencieusement sur le contenu statique.
+La régénération de la voix off est obligatoire avec un nouveau contenu IA.
 
 Voir `.env.example` pour la liste complète des variables.
 

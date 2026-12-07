@@ -124,6 +124,25 @@
         </div>
         <div class="control-row">
           <div class="field">
+            <label class="field-label" for="contentTopic">Sujet de la vidéo ou niche à explorer</label>
+            <textarea class="input topic-input" id="contentTopic" rows="2" maxlength="500" placeholder="Ex. : 5 idées de contenus pour aider les artisans à trouver des clients"></textarea>
+            <p class="hint">Saisis ton propre sujet, ou laisse le LLM proposer des angles à partir de cette thématique.</p>
+          </div>
+        </div>
+        <div class="control-row control-row-2 topic-tools-row">
+          <div class="field">
+            <label class="field-label" for="contentAudience">Audience cible (optionnel)</label>
+            <input class="input" id="contentAudience" type="text" maxlength="300" placeholder="Ex. : artisans indépendants en France" />
+          </div>
+          <div class="field content-generator-actions">
+            <button class="btn btn-outline" id="suggestTopicsBtn" type="button">Proposer 5 sujets</button>
+            <button class="btn btn-outline" id="calendarBtn" type="button">Calendrier hebdomadaire</button>
+          </div>
+        </div>
+        <div class="content-results" id="topicSuggestions" aria-live="polite"></div>
+        <div class="content-results" id="weeklyCalendar" aria-live="polite"></div>
+        <div class="control-row">
+          <div class="field">
             <label class="field-label">Contenu — variation IA</label>
             <div class="chips" id="variationChips">
               <button class="chip active" data-var="static">Fixe (par défaut)</button>

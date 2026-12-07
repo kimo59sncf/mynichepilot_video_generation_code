@@ -10,6 +10,9 @@ const state = {
   status: null,
   selectedSeq: null,       // null = pipeline complet, sinon 1..5
   selectedVariation: 'static', // static | llm | saas
+  topicSuggestions: [],
+  weeklyPosts: [],
+  contentLoading: null,
   running: false,
   currentStage: null,
   renderedCount: 0,
@@ -89,6 +92,21 @@ async function copyVideoCaption(name) {
   }
 }
 window.copyVideoCaption = copyVideoCaption;
+
+async function playVideoWithSound(name) {
+  const video = $$('video[data-video-name]').find((item) => item.dataset.videoName === name);
+  if (!video) return;
+  $$('video').forEach((item) => { if (item !== video) item.pause(); });
+  video.muted = false;
+  video.volume = 1;
+  try {
+    await video.play();
+    video.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) {
+    toast('Le navigateur a bloqué la lecture. Utilise le bouton lecture de la vidéo.', 'error');
+  }
+}
+window.playVideoWithSound = playVideoWithSound;
 
 /* ------- fond étoilé ------- */
 function buildStars() {
@@ -209,7 +227,9 @@ const SEQ_COLORS = [['#ef4444', '#38,16,26'], ['#f59e0b', '#55,38,15'], ['#60a5f
 function renderSequences() {
   const c = state.config;
   if (!c) return;
-  $('#seqGrid').innerHTML = c.sequences.map((s) => {
+  const generated = new Map(((c.current_campaign && c.current_campaign.sequences) || []).map((s) => [Number(s.id), s]));
+  $('#seqGrid').innerHTML = c.sequences.map((base) => {
+    const s = { ...base, ...(generated.get(base.id) || {}) };
     const [icon, rgb] = [SEQ_ICONS[s.id - 1], SEQ_COLORS[s.id - 1][1]];
     const [fg] = SEQ_COLORS[s.id - 1][0];
     return `
@@ -251,7 +271,7 @@ function renderVideos() {
     return;
   }
   grid.innerHTML = state.videos.map((v) => {
-    const url = '/api/video/' + encodeURIComponent(v.name);
+    const url = '/api/video/' + encodeURIComponent(v.name) + '?v=' + Math.floor(v.mtime);
     const masterBadge = v.is_master ? '🏆 Master officiel' : (v.sequence_id ? 'Séquence ' + v.sequence_id : 'Clip');
     return `
       <article class="video-card">
@@ -262,7 +282,7 @@ function renderVideos() {
             <div class="v-meta">${fmtSize(v.size)} · ${new Date(v.mtime * 1000).toLocaleString('fr-FR')} · ${masterBadge}</div>
           </div>
         </div>
-        <video controls preload="metadata" src="${url}"></video>
+        <video controls preload="metadata" playsinline data-video-name="${escapeHtml(v.name)}" src="${url}"></video>
         ${v.caption ? `
         <div class="v-caption">
           <div class="v-caption-head">
@@ -273,6 +293,7 @@ function renderVideos() {
           ${(v.hashtags || []).length ? `<div class="v-hashtags">${v.hashtags.map((h) => `<span class="sfx-tag">${escapeHtml(h)}</span>`).join('')}</div>` : ''}
         </div>` : ''}
         <div class="v-actions">
+          <button class="btn btn-gold" onclick="playVideoWithSound('${escapeHtml(v.name)}')">Lire avec le son</button>
           <a class="btn btn-outline" href="${url}" download="${escapeHtml(v.name)}">Télécharger</a>
           <a class="btn btn-outline" href="${url}" target="_blank" rel="noopener">Ouvrir</a>
         </div>
@@ -427,6 +448,7 @@ function handleState(payload) {
       toast('Le pipeline s’est terminé avec une erreur.', 'error');
     }
     loadVideos();
+    loadConfig().then(renderSequences);
   } else if (status === 'stopped') {
     setLiveBadge('idle', '● Interrompu');
     toast('Production interrompue.', 'info');
@@ -495,9 +517,118 @@ function connectEvents() {
   };
 }
 
+/* ------- sujets & calendrier éditorial IA ------- */
+function contentPayload() {
+  return {
+    topic: ($('#contentTopic')?.value || '').trim(),
+    audience: ($('#contentAudience')?.value || '').trim(),
+  };
+}
+
+function selectCustomTopic(topic) {
+  const input = $('#contentTopic');
+  input.value = String(topic || '').trim().slice(0, 500);
+  selectVariation('llm');
+  const skip = $('#skipAudio');
+  if (skip) {
+    skip.checked = false;
+    $('#skipAudioText').textContent = 'Nouvelle voix off obligatoire avec l’IA';
+  }
+  switchSection('studio');
+  input.focus();
+  toast('Sujet sélectionné. Tu peux lancer sa production.', 'success');
+}
+
+function renderTopicSuggestions() {
+  const target = $('#topicSuggestions');
+  if (!state.topicSuggestions.length) { target.innerHTML = ''; return; }
+  target.innerHTML = `
+    <div class="content-results-head"><h5>Sujets proposés par le LLM</h5><span class="panel-tag">Clique sur Utiliser</span></div>
+    <div class="topic-suggestions">${state.topicSuggestions.map((item, index) => `
+      <article class="topic-card">
+        <h5>${escapeHtml(item.title)}</h5>
+        ${item.angle ? `<p>${escapeHtml(item.angle)}</p>` : ''}
+        ${item.hook ? `<p class="topic-hook">« ${escapeHtml(item.hook)} »</p>` : ''}
+        <button class="btn btn-mini" type="button" data-use-topic="${index}">Utiliser ce sujet</button>
+      </article>`).join('')}
+    </div>`;
+}
+
+function renderWeeklyCalendar() {
+  const target = $('#weeklyCalendar');
+  if (!state.weeklyPosts.length) { target.innerHTML = ''; return; }
+  target.innerHTML = `
+    <div class="content-results-head"><h5>Calendrier de publications — 7 jours</h5><span class="panel-tag">Du lundi au dimanche</span></div>
+    <div class="calendar-grid">${state.weeklyPosts.map((post, index) => `
+      <article class="calendar-post">
+        <div class="calendar-day">${escapeHtml(post.day)}<span>${new Date(post.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}</span></div>
+        <div>
+          <h5>${escapeHtml(post.title || post.topic)}</h5>
+          ${post.hook ? `<p>Accroche : ${escapeHtml(post.hook)}</p>` : ''}
+          ${post.cta ? `<p>CTA : ${escapeHtml(post.cta)}</p>` : ''}
+          <span class="calendar-format">${escapeHtml(post.format || 'Vidéo verticale 9:16')}</span>
+        </div>
+        <button class="btn btn-mini" type="button" data-calendar-topic="${index}">Produire</button>
+      </article>`).join('')}
+    </div>`;
+}
+
+function updateContentButtons() {
+  const loading = state.contentLoading;
+  const suggest = $('#suggestTopicsBtn');
+  const calendar = $('#calendarBtn');
+  if (suggest) {
+    suggest.disabled = Boolean(loading);
+    suggest.textContent = loading === 'topics' ? 'Recherche en cours…' : 'Proposer 5 sujets';
+  }
+  if (calendar) {
+    calendar.disabled = Boolean(loading);
+    calendar.textContent = loading === 'calendar' ? 'Création en cours…' : 'Calendrier hebdomadaire';
+  }
+}
+
+async function requestContent(kind) {
+  if (state.contentLoading) return;
+  state.contentLoading = kind;
+  updateContentButtons();
+  const target = $(kind === 'topics' ? '#topicSuggestions' : '#weeklyCalendar');
+  target.innerHTML = '<div class="content-loading">Le LLM prépare le contenu, cela peut prendre quelques secondes…</div>';
+  const payload = contentPayload();
+  if (kind === 'calendar') {
+    const now = new Date();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    payload.start_date = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+  }
+  try {
+    const response = await fetch('/api/content/' + kind, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Le LLM n’a pas pu répondre.');
+    if (kind === 'topics') {
+      state.topicSuggestions = data.topics || [];
+      renderTopicSuggestions();
+      toast(`${state.topicSuggestions.length} sujets proposés.`, 'success');
+    } else {
+      state.weeklyPosts = data.posts || [];
+      renderWeeklyCalendar();
+      toast('Ton calendrier de sept publications est prêt.', 'success');
+    }
+  } catch (error) {
+    target.innerHTML = `<div class="content-error">${escapeHtml(error.message)}</div>`;
+    toast(error.message, 'error');
+  } finally {
+    state.contentLoading = null;
+    updateContentButtons();
+  }
+}
+
 /* ------- actions ------- */
 async function launch(auto = false) {
   if (state.running) return;
+  const customTopic = ($('#contentTopic')?.value || '').trim();
+  if (customTopic && state.selectedVariation === 'static') selectVariation('llm');
   const skip = $('#skipAudio') ? $('#skipAudio').checked : false;
   const outDir = $('#outputDir') ? $('#outputDir').value.trim() : '';
   const body = {
@@ -505,6 +636,7 @@ async function launch(auto = false) {
     skip_audio: skip,
     output_dir: outDir,
     variation: state.selectedVariation,
+    topic: customTopic,
   };
   try {
     const res = await fetch('/api/run', {
@@ -540,6 +672,7 @@ async function loadConfig() {
     $('#fpsBadge').textContent = `${state.config.fps} FPS`;
     state.totalToRender = state.config.sequences.length;
     if (state.config.content_provider) selectVariation(state.config.content_provider);
+    if (state.config.default_topic) $('#contentTopic').placeholder = `Thématique actuelle : ${state.config.default_topic}`;
   }
 }
 
@@ -582,8 +715,8 @@ function setVariationHint() {
   const h = $('#variationHint');
   if (!h) return;
   const map = {
-    static: 'Le contenu sera identique à chaque génération.',
-    llm: 'Le script, les hooks et hashtags seront régénérés par OpenAI à chaque lancement.',
+    static: 'Template MyNichePilot identique à chaque génération, sans sujet personnalisé.',
+    llm: 'Sujet, textes visuels, voix off, sous-titres et hashtags régénérés par le LLM.',
     saas: 'Le script et les hashtags seront générés via Social-Script-Genius (/api/generate).',
   };
   h.textContent = map[state.selectedVariation] || map.static;
@@ -592,6 +725,14 @@ function setVariationHint() {
 function selectVariation(v) {
   state.selectedVariation = v;
   $$('#variationChips .chip').forEach((x) => x.classList.toggle('active', x.dataset.var === v));
+  const skip = $('#skipAudio');
+  if (skip) {
+    skip.disabled = v !== 'static';
+    if (v !== 'static') skip.checked = false;
+    $('#skipAudioText').textContent = v === 'static'
+      ? 'Non — régénérer la voix off'
+      : 'Nouvelle voix off obligatoire avec l’IA';
+  }
   setVariationHint();
 }
 
@@ -604,6 +745,25 @@ function bindActions() {
     if (txt) txt.textContent = e.target.checked ? 'Oui — réutiliser l’audio existant' : 'Non — régénérer la voix off';
   });
   $$('#variationChips .chip').forEach((chip) => chip.addEventListener('click', () => selectVariation(chip.dataset.var)));
+  $('#suggestTopicsBtn')?.addEventListener('click', () => requestContent('topics'));
+  $('#calendarBtn')?.addEventListener('click', () => requestContent('calendar'));
+  $('#contentTopic')?.addEventListener('input', (event) => {
+    if (event.target.value.trim() && state.selectedVariation === 'static') selectVariation('llm');
+  });
+  $('#topicSuggestions')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-use-topic]');
+    if (!button) return;
+    const item = state.topicSuggestions[Number(button.dataset.useTopic)];
+    if (!item) return;
+    selectCustomTopic([item.title, item.angle, item.hook ? `Accroche : ${item.hook}` : ''].filter(Boolean).join(' — '));
+  });
+  $('#weeklyCalendar')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-calendar-topic]');
+    if (!button) return;
+    const post = state.weeklyPosts[Number(button.dataset.calendarTopic)];
+    if (post) selectCustomTopic(post.topic);
+  });
+  updateContentButtons();
   setVariationHint();
 }
 

@@ -156,8 +156,8 @@ def probe_dependencies():
         "generator_error": GEN_IMPORT_ERROR,
         "output_dir": OUTPUT_DIR,
         "work_dir": WORK_DIR,
-        "content_provider": os.environ.get("CONTENT_PROVIDER", "static").lower(),
-        "content_llm_configured": bool(os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_BASE_URL")),
+        "content_provider": (_content_gen.CONFIG["provider"] if _content_gen else "static"),
+        "content_llm_configured": llm_configured(),
         "content_saas_url": os.environ.get("SAAS_API_URL", ""),
     }
 
@@ -256,6 +256,7 @@ class PipelineManager:
         # Sortie UTF-8 côté sous-processus (emojis) — robustesse sous Windows
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
+        env["PYTHONUNBUFFERED"] = "1"
         ff = find_ffmpeg()
         if ff:
             env["PATH"] = os.path.dirname(ff) + os.pathsep + env.get("PATH", "")
@@ -304,6 +305,12 @@ class PipelineManager:
             self.log(f"✖ Pipeline terminé avec le code {code}.")
 
 
+def llm_configured():
+    return bool(
+        _content_gen and _content_gen.CONFIG["openai_api_key"] and _content_gen.CONFIG["openai_base_url"]
+    )
+
+
 def build_command(task):
     """Construit la ligne de commande du générateur à partir des options du dashboard."""
     cmd = [
@@ -318,6 +325,9 @@ def build_command(task):
         cmd += ["--skip-audio"]
     if task.get("variation") in ("static", "llm", "saas"):
         cmd += ["--variation", task["variation"]]
+    topic = (task.get("topic") or "").strip()
+    if topic:
+        cmd += ["--topic", topic]
     return cmd
 
 MIME_TYPES = {
@@ -446,6 +456,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
             self.send_header("Content-Length", str(length))
             self.send_header("Accept-Ranges", "bytes")
+            if ext == ".mp4":
+                self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             with open(abs_path, "rb") as fh:
                 fh.seek(start)
@@ -462,7 +474,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(size))
         self.send_header("Accept-Ranges", "bytes")
-        if ext in (".html", ".css", ".js", ".svg"):
+        if ext in (".html", ".css", ".js", ".svg", ".mp4"):
             self.send_header("Cache-Control", "no-cache")
         else:
             self.send_header("Cache-Control", "public, max-age=3600")
@@ -545,6 +557,9 @@ class RequestHandler(BaseHTTPRequestHandler):
                 "palette": PALETTE, "sequences": seqs,
                 "total_duration": round(sum(s["duration"] for s in SEQUENCES), 2),
                 "content_provider": os.environ.get("CONTENT_PROVIDER", "static").lower(),
+                "default_topic": _content_gen.CONFIG["topic"] if _content_gen else "",
+                "llm_configured": llm_configured(),
+                "current_campaign": _content_gen.read_content_cache() if _content_gen else None,
             })
             return
         if route == "status":
@@ -565,18 +580,65 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         self._json({"error": "Endpoint API inconnu"}, 404)
 
+    def _handle_content_request(self, route):
+        if not llm_configured():
+            self._json({"ok": False, "error": "LLM non configuré. Vérifie OPENAI_API_KEY et OPENAI_BASE_URL dans .env."}, 400)
+            return
+        body = self._read_json_body()
+        topic = str(body.get("topic") or "").strip()
+        audience = str(body.get("audience") or "").strip()
+        if len(topic) > 500 or len(audience) > 300:
+            self._json({"ok": False, "error": "Sujet ou audience trop long."}, 400)
+            return
+        try:
+            if route == "topics":
+                result = _content_gen.suggest_topics(topic=topic, audience=audience, count=5)
+            else:
+                result = _content_gen.generate_weekly_calendar(
+                    topic=topic,
+                    audience=audience,
+                    start_date=str(body.get("start_date") or "").strip() or None,
+                )
+            self._json({"ok": True, **result})
+        except _content_gen.ContentGenerationError as exc:
+            self._json({"ok": False, "error": str(exc)}, 502)
+        except Exception as exc:
+            self._json({"ok": False, "error": f"Erreur inattendue du LLM : {exc}"}, 500)
+
     def do_POST(self):
         path = urlparse(self.path).path
+
+        if path in ("/api/content/topics", "/api/content/calendar"):
+            self._handle_content_request(path.rsplit("/", 1)[-1])
+            return
 
         if path == "/api/run":
             body = self._read_json_body()
             seq = body.get("sequence")
+            variation = str(body.get("variation") or os.environ.get("CONTENT_PROVIDER", "static")).lower()
+            topic = str(body.get("topic") or "").strip()
+            if variation not in ("static", "llm", "saas"):
+                self._json({"ok": False, "error": "Fournisseur de contenu invalide."}, 400)
+                return
+            if len(topic) > 500:
+                self._json({"ok": False, "error": "Le sujet ne doit pas dépasser 500 caractères."}, 400)
+                return
+            if variation == "static" and topic:
+                self._json({"ok": False, "error": "Sélectionne LLM ou SaaS pour utiliser un sujet personnalisé."}, 400)
+                return
+            if variation == "llm" and not llm_configured():
+                self._json({"ok": False, "error": "LLM non configuré. Vérifie le fichier .env."}, 400)
+                return
+            if variation != "static" and bool(body.get("skip_audio", False)):
+                self._json({"ok": False, "error": "La voix off doit être régénérée avec un nouveau contenu IA."}, 400)
+                return
             task = {
                 "sequence": seq,
                 "skip_audio": bool(body.get("skip_audio", False)),
                 "output_dir": (body.get("output_dir") or "").strip() or OUTPUT_DIR,
                 "work_dir": WORK_DIR,
-                "variation": body.get("variation") or os.environ.get("CONTENT_PROVIDER", "static"),
+                "variation": variation,
+                "topic": topic,
             }
             if seq not in (None, 1, 2, 3, 4, 5):
                 self._json({"ok": False, "error": "séquence invalide (1-5)", "status": manager.snapshot()["status"]}, 400)

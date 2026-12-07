@@ -730,6 +730,96 @@ def render_seq5_frame(t):
     draw_subtitles_dynamic(draw, sub)
     return img
 
+def _wrap_canvas_text(draw, text, font, max_width, max_lines=3):
+    """Découpe un texte selon sa largeur réelle dans la police Pillow."""
+    words = str(text or "").split()
+    if not words:
+        return []
+    lines, current = [], words[0]
+    for word in words[1:]:
+        candidate = current + " " + word
+        if draw.textlength(candidate, font=font) <= max_width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    lines.append(current)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        last = lines[-1]
+        while last and draw.textlength(last + "…", font=font) > max_width:
+            last = last[:-1]
+        lines[-1] = last.rstrip() + "…"
+    return lines
+
+
+def render_dynamic_campaign_frame(seq_id, t):
+    """Rendu éditorial entièrement adapté au sujet pour les campagnes IA."""
+    cfg = SEQUENCES_CONFIG[seq_id - 1]
+    if not cfg.get("visual_headline"):
+        return None
+    img = BASE_BG.copy()
+    draw = ImageDraw.Draw(img)
+    add_floating_particles(draw, t)
+    draw_header(img, draw)
+
+    accents = [C_RED, C_AMBER, C_CYAN, C_EMERALD, C_GOLD]
+    stages = ["ACCROCHE", "PROBLÈME & SOLUTION", "DÉMONSTRATION", "TRANSFORMATION", "APPEL À L'ACTION"]
+    accent = accents[seq_id - 1]
+    draw.rounded_rectangle([80, 190, 1000, 240], radius=16, fill=BOX_NAVY, outline=accent, width=1)
+    draw.text((105, 202), f"SÉQUENCE {seq_id}  •  {stages[seq_id - 1]}",
+              font=get_font(FONT_INTER_PATH, 21), fill=accent)
+
+    headline_font = get_font(FONT_PLAYFAIR_PATH, 62)
+    headline_lines = _wrap_canvas_text(draw, cfg["visual_headline"], headline_font, 920, max_lines=3)
+    y = 285
+    for line in headline_lines:
+        draw.text((80, y), line, font=headline_font, fill=C_WHITE if y == 285 else accent)
+        y += 76
+
+    points = cfg.get("visual_points") or []
+    if not points:
+        points = _DYNAMIC_SUBTITLES.get(seq_id, {}).get("chunks", [])[:3]
+    card_y = 610
+    for index, point in enumerate(points[:3]):
+        delay = 0.25 + index * 0.45
+        if t < delay:
+            continue
+        offset = int(math.sin(t * 2.0 + index) * 3)
+        box = [80, card_y + offset, 1000, card_y + 170 + offset]
+        draw.rounded_rectangle(box, radius=24, fill=BOX_NAVY, outline=BOX_BORDER_SUBTLE, width=2)
+        draw.ellipse([112, card_y + 43 + offset, 184, card_y + 115 + offset], fill=BOX_NAVY_LIGHT, outline=accent, width=2)
+        number = str(index + 1)
+        number_font = get_font(FONT_INTER_PATH, 30)
+        number_w = draw.textlength(number, font=number_font)
+        draw.text((148 - number_w / 2, card_y + 60 + offset), number, font=number_font, fill=accent)
+        point_font = get_font(FONT_INTER_PATH, 29)
+        lines = _wrap_canvas_text(draw, point, point_font, 730, max_lines=2)
+        text_y = card_y + 49 + offset
+        for line in lines:
+            draw.text((220, text_y), line, font=point_font, fill=C_WHITE)
+            text_y += 43
+        card_y += 195
+
+    if seq_id == 5 and cfg.get("cta"):
+        draw.rounded_rectangle([100, 1250, 980, 1390], radius=28, fill=C_AMBER, outline=C_GOLD, width=3)
+        cta_font = get_font(FONT_INTER_PATH, 32)
+        cta_lines = _wrap_canvas_text(draw, cfg["cta"], cta_font, 790, max_lines=2)
+        cta_y = 1277 if len(cta_lines) > 1 else 1300
+        for line in cta_lines:
+            line_w = draw.textlength(line, font=cta_font)
+            draw.text(((WIDTH - line_w) / 2, cta_y), line, font=cta_font, fill=BOX_SUBTITLE)
+            cta_y += 43
+    else:
+        progress = min(1.0, max(0.0, t / max(0.1, cfg["duration"])))
+        draw.rounded_rectangle([100, 1340, 980, 1354], radius=7, fill=BOX_NAVY_LIGHT)
+        draw.rounded_rectangle([100, 1340, 100 + int(880 * progress), 1354], radius=7, fill=accent)
+
+    default_sub = [(cfg.get("title") or stages[seq_id - 1], C_WHITE)]
+    draw_subtitles_dynamic(draw, dynamic_subtitles(seq_id, t, default_sub))
+    return img
+
+
 RENDERERS = {
     1: render_seq1_frame,
     2: render_seq2_frame,
@@ -762,10 +852,6 @@ async def generate_voiceovers(work_dir):
         mp3_path = os.path.join(work_dir, f"{s['name']}_raw.mp3")
         wav_path = os.path.join(work_dir, f"{s['name']}_voice.wav")
         
-        if os.path.exists(wav_path):
-            print(f"  ✓ Voix off déjà prête : {s['name']}")
-            continue
-            
         print(f"  -> Synthèse Edge-TTS ({s['name']})...")
         comm = edge_tts.Communicate(s["voice_text"], "fr-FR-HenriNeural", rate="+4%")
         await comm.save(mp3_path)
@@ -999,9 +1085,10 @@ def mix_audio_tracks(work_dir, target_sequence_id=None):
             asyncio.run(generate_voiceover_single(s, work_dir))
             
         voice = load_wav_as_float(voice_path)
-        v_peak = np.max(np.abs(voice))
-        if v_peak > 0:
-            voice = (voice / v_peak) * 0.92
+        v_peak = np.max(np.abs(voice)) if voice.size else 0.0
+        if v_peak <= 1e-6:
+            raise RuntimeError(f"La voix off générée est silencieuse pour {s['name']}.")
+        voice = (voice / v_peak) * 0.92
         v_len = min(len(voice), num_samples)
         mix[:v_len] += voice[:v_len]
         
@@ -1037,14 +1124,17 @@ def mix_audio_tracks(work_dir, target_sequence_id=None):
                 mix[pos:end_pos] += sfx_samp[:actual_len] * sfx_gain
                 
         # 5. Limiteur / Normalisation
-        peak = np.max(np.abs(mix))
+        peak = np.max(np.abs(mix)) if mix.size else 0.0
+        rms = float(np.sqrt(np.mean(mix ** 2))) if mix.size else 0.0
+        if peak <= 1e-6 or rms <= 1e-6:
+            raise RuntimeError(f"Le mixage audio est silencieux pour {s['name']}.")
         if peak > 0.95:
             mix = (mix / peak) * 0.95
             
         out_wav = os.path.join(work_dir, f"{s['name']}_audio.wav")
         wav.write(out_wav, SAMPLE_RATE, (mix * 32767).astype(np.int16))
         audio_paths[s["id"]] = out_wav
-        print(f"  ✓ Audio mixé : {s['name']} ({dur:.2f}s, crête={peak:.2f})")
+        print(f"  ✓ Audio mixé : {s['name']} ({dur:.2f}s, crête={peak:.2f}, RMS={rms:.3f})")
         
         global_time += dur
         
@@ -1092,7 +1182,11 @@ def render_sequence_video(seq_cfg, audio_path, out_dir):
 
     for f_idx in range(num_frames):
         t = f_idx / float(FPS)
-        frame_img = render_func(t)
+        if f_idx % FPS == 0:
+            print(f"  -> {seq_name} : {f_idx}/{num_frames} images ({f_idx / num_frames:.0%})", flush=True)
+        frame_img = render_dynamic_campaign_frame(seq_id, t)
+        if frame_img is None:
+            frame_img = render_func(t)
         proc.stdin.write(frame_img.tobytes())
 
     proc.stdin.close()
@@ -1146,6 +1240,7 @@ def parse_args():
     parser.add_argument("--sequence", type=int, choices=[1, 2, 3, 4, 5], help="Générer uniquement la séquence indiquée")
     parser.add_argument("--variation", default=None, choices=["static", "llm", "saas"],
                         help="Fournisseur de contenu variable (défaut: env CONTENT_PROVIDER ou static)")
+    parser.add_argument("--topic", default="", help="Sujet personnalisé transmis au fournisseur IA")
     return parser.parse_args()
 
 def apply_content_variation(args):
@@ -1158,15 +1253,22 @@ def apply_content_variation(args):
         print(f"  ⚠ Module content_generator indisponible : {exc}")
         return
     variation = (getattr(args, "variation", None) or os.environ.get("CONTENT_PROVIDER", "static")).lower()
+    topic = (getattr(args, "topic", "") or "").strip()
     if variation == "static":
+        if topic:
+            raise RuntimeError("Un sujet personnalisé nécessite --variation llm ou --variation saas.")
+        try:
+            os.remove(cg.CACHE_FILE)
+        except FileNotFoundError:
+            pass
         return
     cg.CONFIG["provider"] = variation
+    print(f"  -> Génération du script IA ({variation}), délai maximum 60 secondes...", flush=True)
     seqs = [{"id": s["id"], "name": s["name"], "title": s["title"],
              "duration": s["duration"], "voice_text": s["voice_text"]} for s in SEQUENCES_CONFIG]
-    campaign = cg.generate_campaign(seqs)
+    campaign = cg.generate_campaign(seqs, topic=topic or None)
     if not campaign:
-        print(f"  ⚠ Contenu IA ({variation}) indisponible — script par défaut conservé.")
-        return
+        raise RuntimeError(f"Le fournisseur {variation} n'a renvoyé aucun contenu ; production interrompue.")
     seq_map = {}
     for x in (campaign.get("sequences") or []):
         seq_map[x.get("id")] = x
@@ -1182,8 +1284,17 @@ def apply_content_variation(args):
             changed += 1
         if c.get("title"):
             s["title"] = c["title"]
+        s["visual_headline"] = str(c.get("visual_headline") or c.get("title") or s["title"]).strip()
+        points = c.get("visual_points") if isinstance(c.get("visual_points"), list) else []
+        s["visual_points"] = [str(point).strip() for point in points[:3] if str(point).strip()]
+        s["cta"] = str(c.get("cta") or "").strip()
+    if changed != len(SEQUENCES_CONFIG):
+        raise RuntimeError(f"Contenu IA incomplet : {changed}/{len(SEQUENCES_CONFIG)} séquences reçues.")
+    campaign["topic"] = topic or cg.CONFIG["topic"]
+    campaign["provider"] = variation
     cg.write_content_cache(campaign)
     print(f"  ✓ Contenu IA appliqué ({variation}) : {changed}/5 séquences variées.")
+    print(f"  ✓ Sujet : {campaign['topic']}")
 
 
 def main():
@@ -1202,7 +1313,7 @@ def main():
     print(f"  • Durée totale cible : 44.30 secondes (5 séquences)")
     print("=======================================================================")
 
-    # 0. Contenu variable (IA : LLM / SaaS) — optionnel, repli silencieux
+    # 0. Contenu variable : toute erreur IA explicite interrompt la production.
     apply_content_variation(args)
 
     # 1. Initialisation des polices et assets
