@@ -388,6 +388,7 @@ def list_videos():
                 "hashtags": cap["hashtags"] if cap else [],
                 "hashtags_str": cap["hashtags_str"] if cap else "",
             })
+    items.sort(key=lambda item: (not item["is_master"], -item["mtime"]))
     return items
 
 

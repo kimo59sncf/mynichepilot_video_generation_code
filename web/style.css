@@ -467,6 +467,12 @@ body {
 .video-card .v-info { flex: 1; min-width: 0; }
 .video-card .v-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .video-card .v-meta { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+.video-card.master-card {
+  grid-column: 1 / -1;
+  border-color: rgba(252, 211, 77, .55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, .10), var(--panel));
+}
+.video-card.master-card video { max-height: 520px; }
 .video-card video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 9/16; max-height: 340px; }
 .video-card .v-actions { display: flex; gap: 9px; margin-top: 12px; flex-wrap: wrap; }
 .btn-outline { border-color: var(--border); color: var(--cyan); background: rgba(96, 165, 250, .06); }

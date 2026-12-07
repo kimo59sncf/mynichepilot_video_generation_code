@@ -36,6 +36,7 @@ import asyncio
 import argparse
 import subprocess
 import tempfile
+import json
 import numpy as np
 import scipy.io.wavfile as wav
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -1205,27 +1206,60 @@ def render_sequence_video(seq_cfg, audio_path, out_dir):
     print(f"  ✓ Séquence finalisée : {out_mp4} ({elapsed:.1f}s, {fps_perf:.1f} fps, {size_mb:.2f} MB)")
     return out_mp4
 
+def validate_master_video(video_path, expected_duration):
+    """Garantit que le master contient bien une vidéo et son audio sur toute la durée."""
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "format=duration:stream=codec_type,duration", "-of", "json", video_path],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+    )
+    metadata = json.loads(result.stdout)
+    stream_types = [stream.get("codec_type") for stream in metadata.get("streams", [])]
+    if stream_types.count("video") != 1 or stream_types.count("audio") != 1:
+        raise RuntimeError("Le master final doit contenir exactement une piste vidéo et une piste audio.")
+    duration = float(metadata.get("format", {}).get("duration") or 0)
+    if abs(duration - expected_duration) > 0.15:
+        raise RuntimeError(
+            f"Durée du master invalide : {duration:.3f}s au lieu de {expected_duration:.3f}s."
+        )
+    return metadata
+
+
 def concatenate_master_video(clip_paths, out_dir):
-    """Concatène les 5 séquences MP4 en un master final officiel sans ré-encodage."""
+    """Assemble exactement les 5 séquences dans un master H.264/AAC compatible."""
+    if len(clip_paths) != len(SEQUENCES_CONFIG):
+        raise ValueError(
+            f"Assemblage refusé : {len(clip_paths)} clips reçus, {len(SEQUENCES_CONFIG)} requis."
+        )
+    missing = [path for path in clip_paths if not os.path.isfile(path)]
+    if missing:
+        raise FileNotFoundError("Clips manquants pour le master : " + ", ".join(missing))
+
     concat_list_path = os.path.join(out_dir, "concat_manifest.txt")
-    with open(concat_list_path, "w") as f:
-        for p in clip_paths:
-            f.write(f"file '{os.path.abspath(p)}'\n")
-            
+    with open(concat_list_path, "w", encoding="utf-8", newline="\n") as manifest:
+        for path in clip_paths:
+            normalized = os.path.abspath(path).replace("\\", "/").replace("'", "'\\''")
+            manifest.write(f"file '{normalized}'\n")
+
     final_output = os.path.join(out_dir, "MyNichePilot_Publicite_Officielle_9x16.mp4")
-    print(f"\n>>> Concaténation des 5 séquences dans le master final...")
-    
+    expected_duration = sum(sequence["duration"] for sequence in SEQUENCES_CONFIG)
+    print("\n>>> Assemblage des 5 séquences dans la VIDÉO FINALE...", flush=True)
     cmd_concat = [
         "ffmpeg", "-y",
-        "-f", "concat",
-        "-safe", "0",
-        "-i", concat_list_path,
-        "-c", "copy",
-        final_output
+        "-f", "concat", "-safe", "0", "-i", concat_list_path,
+        "-map", "0:v:0", "-map", "0:a:0",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+        "-pix_fmt", "yuv420p", "-r", str(FPS),
+        "-c:a", "aac", "-b:a", "192k", "-ar", str(SAMPLE_RATE), "-ac", "2",
+        "-t", f"{expected_duration:.3f}", "-movflags", "+faststart",
+        final_output,
     ]
-    subprocess.run(cmd_concat, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=True)
+    result = subprocess.run(cmd_concat, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if result.returncode != 0:
+        raise RuntimeError("Échec de l'assemblage FFmpeg :\n" + (result.stderr or "")[-4000:])
+    validate_master_video(final_output, expected_duration)
     size_mb = os.path.getsize(final_output) / (1024 * 1024)
-    print(f"  🎉 MASTER VIDÉO FINAL TERMINÉ : {final_output} ({size_mb:.2f} MB)")
+    print(f"  🎉 VIDÉO FINALE TERMINÉE : {final_output} ({expected_duration:.2f}s, {size_mb:.2f} MB)")
     return final_output
 
 # =============================================================================

@@ -272,13 +272,14 @@ function renderVideos() {
   }
   grid.innerHTML = state.videos.map((v) => {
     const url = '/api/video/' + encodeURIComponent(v.name) + '?v=' + Math.floor(v.mtime);
-    const masterBadge = v.is_master ? '🏆 Master officiel' : (v.sequence_id ? 'Séquence ' + v.sequence_id : 'Clip');
+    const masterBadge = v.is_master ? '🏆 VIDÉO FINALE — 5 séquences assemblées' : (v.sequence_id ? 'Séquence ' + v.sequence_id : 'Clip');
+    const displayName = v.is_master ? 'VIDÉO FINALE — Master complet 9:16' : v.name;
     return `
-      <article class="video-card">
+      <article class="${v.is_master ? 'video-card master-card' : 'video-card'}">
         <div class="v-head">
           <span class="v-thumb">${v.is_master ? '🏆' : '🎞️'}</span>
           <div class="v-info">
-            <div class="v-name" title="${escapeHtml(v.name)}">${escapeHtml(v.name)}</div>
+            <div class="v-name" title="${escapeHtml(v.name)}">${escapeHtml(displayName)}</div>
             <div class="v-meta">${fmtSize(v.size)} · ${new Date(v.mtime * 1000).toLocaleString('fr-FR')} · ${masterBadge}</div>
           </div>
         </div>

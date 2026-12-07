@@ -37,6 +37,11 @@ class VideoGeneratorTests(unittest.TestCase):
         video.SEQUENCES_CONFIG[0].pop("visual_headline", None)
         self.assertIsNone(video.render_dynamic_campaign_frame(1, 0.0))
 
+    def test_master_requires_exactly_five_clips(self):
+        with tempfile.TemporaryDirectory() as output_dir:
+            with self.assertRaisesRegex(ValueError, "5 requis"):
+                video.concatenate_master_video(["sequence_1.mp4"], output_dir)
+
     def test_silent_voice_is_rejected_before_video_encoding(self):
         with tempfile.TemporaryDirectory() as work_dir:
             voice_path = os.path.join(work_dir, "sequence_1_hook_voice.wav")

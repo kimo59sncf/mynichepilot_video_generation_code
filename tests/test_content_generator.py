@@ -1,4 +1,6 @@
 import json
+import os
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -88,6 +90,17 @@ class ContentGeneratorTests(unittest.TestCase):
         self.assertIn("--variation", command)
         self.assertEqual(command[command.index("--variation") + 1], "llm")
         self.assertEqual(command[command.index("--topic") + 1], "Sujet personnalisé")
+
+
+    def test_master_video_is_listed_before_sequence_clips(self):
+        with tempfile.TemporaryDirectory() as output_dir:
+            for name in ("sequence_1_hook.mp4", "MyNichePilot_Publicite_Officielle_9x16.mp4"):
+                with open(os.path.join(output_dir, name), "wb") as stream:
+                    stream.write(b"test")
+            with patch.object(server, "OUTPUT_DIR", output_dir):
+                videos = server.list_videos()
+        self.assertTrue(videos[0]["is_master"])
+        self.assertEqual(videos[0]["name"], "MyNichePilot_Publicite_Officielle_9x16.mp4")
 
 
 if __name__ == "__main__":

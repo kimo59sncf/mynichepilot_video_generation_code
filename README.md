@@ -156,6 +156,10 @@ Le projet inclut une interface moderne de pilotage « Nuit Cosmique » (aucune d
 - **Suivre en temps réel** l'exécution via une console de logs (SSE) et une barre de progression par étape ;
 - **Prévisualiser et télécharger** les vidéos MP4 générées (streaming avec support des requêtes `Range`).
 
+Les cinq séquences sont assemblées dans une **vidéo finale unique** :
+`output/MyNichePilot_Publicite_Officielle_9x16.mp4`. Elle contient une piste H.264 et une
+piste AAC, et apparaît en premier dans **Sorties vidéo**, avant les cinq extraits.
+
 ### Lancement (Windows)
 
 Double-cliquez simplement sur :
@@ -230,6 +234,20 @@ message explicite au lieu de replier silencieusement sur le contenu statique.
 La régénération de la voix off est obligatoire avec un nouveau contenu IA.
 
 Voir `.env.example` pour la liste complète des variables.
+
+---
+
+## 📜 Licence et usage commercial
+
+Ce projet est **source-available** sous **PolyForm Noncommercial License 1.0.0** :
+le code est public, consultable, modifiable et utilisable à des fins non commerciales.
+
+**Toute utilisation commerciale nécessite une autorisation écrite préalable.**
+Cette restriction ne correspond pas à la définition « open source » de l'OSI.
+
+- Texte complet : [LICENSE](LICENSE)
+- Conditions et demande d'autorisation : [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)
+- Licence officielle : https://polyformproject.org/licenses/noncommercial/1.0.0
 
 ---
 
