@@ -1,7 +1,9 @@
 import copy
+import json
 import os
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -41,6 +43,15 @@ class VideoGeneratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as output_dir:
             with self.assertRaisesRegex(ValueError, "5 requis"):
                 video.concatenate_master_video(["sequence_1.mp4"], output_dir)
+
+    def test_master_rejects_video_shorter_than_thirty_seconds(self):
+        metadata = {
+            "format": {"duration": "12.0"},
+            "streams": [{"codec_type": "video"}, {"codec_type": "audio"}],
+        }
+        with patch.object(video.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(metadata))):
+            with self.assertRaisesRegex(RuntimeError, "au moins 30 secondes"):
+                video.validate_master_video("court.mp4", 12.0)
 
     def test_silent_voice_is_rejected_before_video_encoding(self):
         with tempfile.TemporaryDirectory() as work_dir:

@@ -58,6 +58,7 @@ WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
 SAMPLE_RATE = 44100
+MIN_MASTER_DURATION = 30.0
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(SCRIPT_DIR, "assets")
@@ -1218,6 +1219,10 @@ def validate_master_video(video_path, expected_duration):
     if stream_types.count("video") != 1 or stream_types.count("audio") != 1:
         raise RuntimeError("Le master final doit contenir exactement une piste vidéo et une piste audio.")
     duration = float(metadata.get("format", {}).get("duration") or 0)
+    if duration < MIN_MASTER_DURATION:
+        raise RuntimeError(
+            f"La vidéo finale doit durer au moins {MIN_MASTER_DURATION:.0f} secondes ; durée obtenue : {duration:.3f}s."
+        )
     if abs(duration - expected_duration) > 0.15:
         raise RuntimeError(
             f"Durée du master invalide : {duration:.3f}s au lieu de {expected_duration:.3f}s."

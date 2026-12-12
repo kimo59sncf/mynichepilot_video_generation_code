@@ -41,13 +41,9 @@
         <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
         Studio de production
       </button>
-      <button class="nav-item" data-section="sequences">
-        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-        Séquences
-      </button>
       <button class="nav-item" data-section="outputs">
         <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        Sorties vidéo
+        Vidéo complète
       </button>
       <button class="nav-item" data-section="system">
         <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -83,7 +79,7 @@
           <p>Voix off neuronale, sound design procédural et rendu 1080×1920 en streaming FFmpeg — 44,3 secondes produites de façon 100 % autonome.</p>
           <div class="hero-actions">
             <button class="btn btn-gold" id="heroLaunch">Lancer la production</button>
-            <button class="btn btn-ghost" data-goto="sequences">Voir les séquences</button>
+            <button class="btn btn-ghost" data-goto="outputs">Voir la vidéo finale</button>
           </div>
         </div>
         <div class="hero-orbit">
@@ -116,12 +112,6 @@
     <section class="section" id="section-studio">
       <div class="panel">
         <div class="panel-head"><h3>Configuration de la production</h3><span class="panel-tag">Pipeline 9:16</span></div>
-        <div class="control-row">
-          <div class="field">
-            <label class="field-label">Portée du rendu</label>
-            <div class="chips" id="seqChips"></div>
-          </div>
-        </div>
         <div class="control-row">
           <div class="field">
             <label class="field-label" for="contentTopic">Sujet de la vidéo ou niche à explorer</label>
@@ -196,20 +186,11 @@
       </div>
     </section>
 
-    <!-- SEQUENCES -->
-    <section class="section" id="section-sequences">
-      <div class="section-intro">
-        <h2>Les 5 séquences narratives</h2>
-        <p>Chaque séquence combine voix off, sous-titres dynamiques et sound design dédié.</p>
-      </div>
-      <div class="seq-grid" id="seqGrid"></div>
-    </section>
-
     <!-- OUTPUTS -->
     <section class="section" id="section-outputs">
       <div class="section-intro">
         <h2>Sorties vidéo</h2>
-        <p>Les fichiers MP4 générés apparaissent ici dès qu'ils sont prêts.</p>
+        <p>Uniquement la vidéo complète (minimum 30 secondes), prête à lire, ouvrir ou télécharger.</p>
       </div>
       <div class="videos-grid" id="videosGrid"></div>
     </section>

@@ -152,9 +152,9 @@ python3 generate_video_mynichepilot.py --skip-audio
 Le projet inclut une interface moderne de pilotage « Nuit Cosmique » (aucune dépendance supplémentaire — 100 % bibliothèque standard). Elle permet de :
 
 - **Superviser** les 5 séquences, la charte graphique et l'état du système (Python, FFmpeg, dépendances) ;
-- **Lancer / arrêter** la production (pipeline complet ou séquence ciblée, option `--skip-audio`, dossier de sortie) ;
+- **Lancer / arrêter** la production complète (option `--skip-audio` en CLI, dossier de sortie) ;
 - **Suivre en temps réel** l'exécution via une console de logs (SSE) et une barre de progression par étape ;
-- **Prévisualiser et télécharger** les vidéos MP4 générées (streaming avec support des requêtes `Range`).
+- **Prévisualiser, ouvrir et télécharger** uniquement la vidéo finale complète (30 secondes minimum).
 
 Les cinq séquences sont assemblées dans une **vidéo finale unique** :
 `output/MyNichePilot_Publicite_Officielle_9x16.mp4`. Elle contient une piste H.264 et une
@@ -168,15 +168,15 @@ Double-cliquez simplement sur :
 launch_interface.bat
 ```
 
-Le navigateur s'ouvre automatiquement sur `http://127.0.0.1:8080`.
+Le navigateur s'ouvre automatiquement sur `http://127.0.0.1:47631`.
 
 ### Lancement manuel
 
 ```bash
-python server.py --host 127.0.0.1 --port 8080
+python server.py --host 127.0.0.1 --port 47631
 ```
 
-Puis ouvrez [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Puis ouvrez [http://127.0.0.1:47631](http://127.0.0.1:47631).
 
 ### Fichiers ajoutés
 
@@ -199,7 +199,8 @@ launch_interface.bat      # Lanceur double-clic Windows
 | `POST /api/stop` | Interrompt la production en cours |
 | `GET /api/events` | Flux SSE des logs en temps réel |
 | `GET /api/videos` | Liste des MP4 générés |
-| `GET /api/video/<fichier>` | Streaming / prévisualisation vidéo (Range) |
+| `GET /api/video/<fichier>` | Lecture en ligne du MP4 (Range, disposition inline) |
+| `GET /api/download/<fichier>` | Téléchargement MP4 forcé (`Content-Disposition: attachment`) |
 
 ---
 

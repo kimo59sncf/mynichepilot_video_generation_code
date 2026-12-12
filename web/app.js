@@ -8,7 +8,6 @@ const state = {
   health: null,
   videos: [],
   status: null,
-  selectedSeq: null,       // null = pipeline complet, sinon 1..5
   selectedVariation: 'static', // static | llm | saas
   topicSuggestions: [],
   weeklyPosts: [],
@@ -127,12 +126,11 @@ function buildStars() {
 }
 
 /* ------- navigation ------- */
-const SECTIONS = ['dashboard', 'studio', 'sequences', 'outputs', 'system'];
+const SECTIONS = ['dashboard', 'studio', 'outputs', 'system'];
 const SECTION_TITLES = {
   dashboard: 'Tableau de bord',
   studio: 'Studio de production',
-  sequences: 'Séquences',
-  outputs: 'Sorties vidéo',
+  outputs: 'Vidéo complète',
   system: 'État du système',
 };
 
@@ -220,58 +218,19 @@ function renderPalette() {
     </div>`).join('');
 }
 
-/* ------- rendu : séquences ------- */
-const SEQ_ICONS = ['⚡', '🎯', '📊', '🚀', '🏆'];
-const SEQ_COLORS = [['#ef4444', '#38,16,26'], ['#f59e0b', '#55,38,15'], ['#60a5fa', '#16,26,64'], ['#34d399', '#18,55,70'], ['#fcd34d', '#55,38,15']];
-
-function renderSequences() {
-  const c = state.config;
-  if (!c) return;
-  const generated = new Map(((c.current_campaign && c.current_campaign.sequences) || []).map((s) => [Number(s.id), s]));
-  $('#seqGrid').innerHTML = c.sequences.map((base) => {
-    const s = { ...base, ...(generated.get(base.id) || {}) };
-    const [icon, rgb] = [SEQ_ICONS[s.id - 1], SEQ_COLORS[s.id - 1][1]];
-    const [fg] = SEQ_COLORS[s.id - 1][0];
-    return `
-      <article class="seq-card">
-        <div class="seq-post" style="background:linear-gradient(135deg, rgba(${rgb},.85), rgba(9,16,57,.92));">
-          <span class="seq-num-big">${String(s.id).padStart(2, '0')}</span>
-          <span class="seq-icon" style="background:rgba(0,0,0,.25);border:1px solid ${fg}">${icon}</span>
-        </div>
-        <div class="seq-body">
-          <h4 class="seq-title">${escapeHtml(s.title)}</h4>
-          <span class="seq-dur">${s.duration.toFixed(2)} s · ${Math.round(s.duration * c.fps)} frames</span>
-          <p class="seq-voice">${escapeHtml(s.voice_text)}</p>
-          <div class="seq-sfx">${(s.sfx || []).map((x) => `<span class="sfx-tag">${escapeHtml(x)}</span>`).join('')}</div>
-        </div>
-      </article>`;
-  }).join('');
-}
-
-function renderChips() {
-  const c = state.config;
-  if (!c) return;
-  const all = '<button class="chip active" data-seq="">Tout le pipeline</button>';
-  const rest = c.sequences.map((s) => `<button class="chip" data-seq="${s.id}">Seq ${s.id}</button>`).join('');
-  $('#seqChips').innerHTML = all + rest;
-  $$('#seqChips .chip').forEach((chip) => chip.addEventListener('click', () => {
-    $$('#seqChips .chip').forEach((x) => x.classList.remove('active'));
-    chip.classList.add('active');
-    state.selectedSeq = chip.dataset.seq === '' ? null : parseInt(chip.dataset.seq, 10);
-    state.totalToRender = state.selectedSeq ? 1 : c.sequences.length;
-  }));
-}
-
-/* ------- rendu : sorties vidéo ------- */
+/* ------- rendu : vidéo finale ------- */
 function renderVideos() {
   const grid = $('#videosGrid');
   if (!grid) return;
-  if (!state.videos.length) {
-    grid.innerHTML = `<div class="empty-state"><div class="big">🎬</div><p>Aucune vidéo générée pour le moment.<br/>Lance la production depuis le Studio.</p></div>`;
+  const finalVideos = state.videos.filter((video) => video.is_master);
+  if (!finalVideos.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="big">🎬</div><p>Aucune vidéo complète pour le moment.<br/>Lance une production complète depuis le Studio.</p></div>`;
     return;
   }
-  grid.innerHTML = state.videos.map((v) => {
+  const orderedVideos = [...finalVideos].sort((a, b) => b.mtime - a.mtime);
+  grid.innerHTML = orderedVideos.map((v) => {
     const url = '/api/video/' + encodeURIComponent(v.name) + '?v=' + Math.floor(v.mtime);
+    const downloadUrl = '/api/download/' + encodeURIComponent(v.name) + '?v=' + Math.floor(v.mtime);
     const masterBadge = v.is_master ? '🏆 VIDÉO FINALE — 5 séquences assemblées' : (v.sequence_id ? 'Séquence ' + v.sequence_id : 'Clip');
     const displayName = v.is_master ? 'VIDÉO FINALE — Master complet 9:16' : v.name;
     return `
@@ -295,7 +254,7 @@ function renderVideos() {
         </div>` : ''}
         <div class="v-actions">
           <button class="btn btn-gold" onclick="playVideoWithSound('${escapeHtml(v.name)}')">Lire avec le son</button>
-          <a class="btn btn-outline" href="${url}" download="${escapeHtml(v.name)}">Télécharger</a>
+          <a class="btn btn-outline" href="${downloadUrl}" download="${escapeHtml(v.name)}">Télécharger la vidéo complète</a>
           <a class="btn btn-outline" href="${url}" target="_blank" rel="noopener">Ouvrir</a>
         </div>
       </article>`;
@@ -449,7 +408,6 @@ function handleState(payload) {
       toast('Le pipeline s’est terminé avec une erreur.', 'error');
     }
     loadVideos();
-    loadConfig().then(renderSequences);
   } else if (status === 'stopped') {
     setLiveBadge('idle', '● Interrompu');
     toast('Production interrompue.', 'info');
@@ -633,7 +591,7 @@ async function launch(auto = false) {
   const skip = $('#skipAudio') ? $('#skipAudio').checked : false;
   const outDir = $('#outputDir') ? $('#outputDir').value.trim() : '';
   const body = {
-    sequence: state.selectedSeq,
+    sequence: null,
     skip_audio: skip,
     output_dir: outDir,
     variation: state.selectedVariation,
@@ -778,8 +736,6 @@ async function boot() {
 
   await Promise.all([loadConfig(), loadHealth(), loadVideos(), loadStatus()]);
 
-  renderSequences();
-  renderChips();
   renderStats();
   renderPipeline(state.currentStage);
 

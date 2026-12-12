@@ -12,7 +12,7 @@ supplémentaire) qui expose :
   • Le streaming / prévisualisation des vidéos générées (support Range)
 
 Lancement :
-    python server.py [--host 127.0.0.1] [--port 8000]
+    python server.py [--host 127.0.0.1] [--port 47631]
 
 Auteur : MyNichePilot Creative Studio
 =============================================================================
@@ -433,13 +433,15 @@ class RequestHandler(BaseHTTPRequestHandler):
         except Exception:
             return {}
 
-    def _serve_asset_file(self, abs_path):
+    def _serve_asset_file(self, abs_path, as_attachment=False):
         if not os.path.isfile(abs_path):
             self._json({"error": "Introuvable"}, 404)
             return
         ext = os.path.splitext(abs_path)[1].lower()
         ctype = MIME_TYPES.get(ext, "application/octet-stream")
         size = os.path.getsize(abs_path)
+        disposition = "attachment" if as_attachment else "inline"
+        download_name = os.path.basename(abs_path).replace('"', "'").replace("\r", "_").replace("\n", "_")
 
         range_header = self.headers.get("Range")
         if range_header and range_header.startswith("bytes="):
@@ -459,6 +461,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_header("Accept-Ranges", "bytes")
             if ext == ".mp4":
                 self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Disposition", f'{disposition}; filename="{download_name}"')
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             with open(abs_path, "rb") as fh:
                 fh.seek(start)
@@ -475,6 +479,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(size))
         self.send_header("Accept-Ranges", "bytes")
+        if ext == ".mp4":
+            self.send_header("Content-Disposition", f'{disposition}; filename="{download_name}"')
+        self.send_header("X-Content-Type-Options", "nosniff")
         if ext in (".html", ".css", ".js", ".svg", ".mp4"):
             self.send_header("Cache-Control", "no-cache")
         else:
@@ -572,6 +579,13 @@ class RequestHandler(BaseHTTPRequestHandler):
         if route == "events":
             self._serve_events()
             return
+        if route.startswith("download/"):
+            name = sanitize_path_component(route[len("download/"):])
+            if name and name.lower().endswith(".mp4"):
+                self._serve_asset_file(os.path.join(OUTPUT_DIR, name), as_attachment=True)
+            else:
+                self._json({"error": "nom de vidéo invalide"}, 400)
+            return
         if route.startswith("video/"):
             name = sanitize_path_component(route[len("video/"):])
             if name and name.lower().endswith(".mp4"):
@@ -616,6 +630,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/run":
             body = self._read_json_body()
             seq = body.get("sequence")
+            if seq is not None:
+                self._json({"ok": False, "error": "L'interface produit uniquement la vidéo complète de 30 secondes minimum."}, 400)
+                return
             variation = str(body.get("variation") or os.environ.get("CONTENT_PROVIDER", "static")).lower()
             topic = str(body.get("topic") or "").strip()
             if variation not in ("static", "llm", "saas"):
@@ -634,16 +651,13 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "La voix off doit être régénérée avec un nouveau contenu IA."}, 400)
                 return
             task = {
-                "sequence": seq,
+                "sequence": None,
                 "skip_audio": bool(body.get("skip_audio", False)),
                 "output_dir": (body.get("output_dir") or "").strip() or OUTPUT_DIR,
                 "work_dir": WORK_DIR,
                 "variation": variation,
                 "topic": topic,
             }
-            if seq not in (None, 1, 2, 3, 4, 5):
-                self._json({"ok": False, "error": "séquence invalide (1-5)", "status": manager.snapshot()["status"]}, 400)
-                return
             if GEN_IMPORT_ERROR:
                 self._json({"ok": False, "error": f"Dépendances manquantes : {GEN_IMPORT_ERROR}", "status": "error"}, 500)
                 return
@@ -714,7 +728,7 @@ def run_server(host, port):
 def main():
     parser = argparse.ArgumentParser(description="MyNichePilot — Interface VIP locale")
     parser.add_argument("--host", default="127.0.0.1", help="Adresse d'écoute (défaut 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8080, help="Port d'écoute (défaut 8080)")
+    parser.add_argument("--port", type=int, default=47631, help="Port d'écoute (défaut 47631)")
     args = parser.parse_args()
 
     ff = find_ffmpeg()
