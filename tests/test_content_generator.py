@@ -103,5 +103,14 @@ class ContentGeneratorTests(unittest.TestCase):
         self.assertEqual(videos[0]["name"], "MyNichePilot_Publicite_Officielle_9x16.mp4")
 
 
+    def test_unavailable_saas_explicitly_falls_back_to_llm(self):
+        with patch.object(server, "saas_available", return_value=False), \
+             patch.object(server, "llm_configured", return_value=True):
+            provider, notice, error = server.resolve_content_provider("saas")
+        self.assertEqual(provider, "llm")
+        self.assertIn("SaaS indisponible", notice)
+        self.assertIsNone(error)
+
+
 if __name__ == "__main__":
     unittest.main()

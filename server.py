@@ -25,6 +25,7 @@ import time
 import queue
 import shutil
 import signal
+import socket
 import threading
 import argparse
 import subprocess
@@ -148,6 +149,7 @@ def probe_dependencies():
             ffmpeg["version"] = "n/a"
 
     return {
+        "application": "MyNichePilot",
         "python": PY_VERSION,
         "python_executable": sys.executable,
         "deps": deps,
@@ -159,6 +161,7 @@ def probe_dependencies():
         "content_provider": (_content_gen.CONFIG["provider"] if _content_gen else "static"),
         "content_llm_configured": llm_configured(),
         "content_saas_url": os.environ.get("SAAS_API_URL", ""),
+        "content_saas_available": saas_available(),
     }
 
 class PipelineManager:
@@ -309,6 +312,30 @@ def llm_configured():
     return bool(
         _content_gen and _content_gen.CONFIG["openai_api_key"] and _content_gen.CONFIG["openai_base_url"]
     )
+
+
+def saas_available():
+    """Vérifie rapidement que le service SaaS configuré accepte les connexions."""
+    if not _content_gen:
+        return False
+    parsed = urlparse(_content_gen.CONFIG["saas_api_url"])
+    if not parsed.hostname:
+        return False
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        with socket.create_connection((parsed.hostname, port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def resolve_content_provider(variation):
+    """Applique un repli LLM explicite si le SaaS est hors ligne."""
+    if variation != "saas" or saas_available():
+        return variation, None, None
+    if llm_configured():
+        return "llm", "SaaS indisponible : le LLM est utilisé pour cette production.", None
+    return variation, None, "SaaS indisponible et LLM non configuré. Démarre le service SaaS ou configure le LLM."
 
 
 def build_command(task):
@@ -515,6 +542,13 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def handle_one_request(self):
+        """Ignore les déconnexions normales du navigateur pendant le streaming."""
+        try:
+            super().handle_one_request()
+        except (ConnectionResetError, BrokenPipeError):
+            self.close_connection = True
+
     def log_message(self, fmt, *args):
         pass  # silencieux — les logs transitent via SSE
 
@@ -638,6 +672,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             if variation not in ("static", "llm", "saas"):
                 self._json({"ok": False, "error": "Fournisseur de contenu invalide."}, 400)
                 return
+            variation, provider_notice, provider_error = resolve_content_provider(variation)
+            if provider_error:
+                self._json({"ok": False, "error": provider_error}, 503)
+                return
             if len(topic) > 500:
                 self._json({"ok": False, "error": "Le sujet ne doit pas dépasser 500 caractères."}, 400)
                 return
@@ -664,7 +702,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not manager.start(task):
                 self._json({"ok": False, "error": "Un pipeline est déjà en cours", "status": "running"}, 409)
                 return
-            self._json({"ok": True, "task": task, "status": "running"})
+            if provider_notice:
+                manager.log("⚠ " + provider_notice)
+            self._json({"ok": True, "task": task, "status": "running", "notice": provider_notice})
             return
 
         if path == "/api/stop":

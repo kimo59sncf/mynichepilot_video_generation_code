@@ -32,8 +32,8 @@ echo [OK]   Demarrage du serveur sur http://127.0.0.1:%PORT%
 echo [OK]   Arret du serveur : Ctrl+C dans cette fenetre.
 echo.
 
-rem Ouvre le navigateur apres un court delai (temps d'initialisation du serveur)
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Start-Process 'http://127.0.0.1:%PORT%'"
+rem Attend l'identite exacte de MyNichePilot avant d'ouvrir le navigateur
+start "" /b python scripts\open_when_ready.py "http://127.0.0.1:%PORT%"
 
 python server.py --port %PORT%
 

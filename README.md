@@ -168,7 +168,9 @@ Double-cliquez simplement sur :
 launch_interface.bat
 ```
 
-Le navigateur s'ouvre automatiquement sur `http://127.0.0.1:47631`.
+Le navigateur s'ouvre automatiquement sur `http://127.0.0.1:47631`, uniquement après
+validation de l'identité `MyNichePilot` par `/api/health`. Si une autre application
+occupe le port, le lanceur ne l'ouvre pas et affiche une erreur explicite.
 
 ### Lancement manuel
 
@@ -233,6 +235,8 @@ Le contenu généré remplace automatiquement les **titres**, la **voix off** (`
 En cas d'échec (pas de clé, réseau, JSON invalide), la production IA s'arrête avec un
 message explicite au lieu de replier silencieusement sur le contenu statique.
 La régénération de la voix off est obligatoire avec un nouveau contenu IA.
+Si le service SaaS est indisponible et que le LLM est configuré, l'interface affiche une
+notification et utilise explicitement le LLM au lieu d'échouer sur une connexion refusée.
 
 Voir `.env.example` pour la liste complète des variables.
 

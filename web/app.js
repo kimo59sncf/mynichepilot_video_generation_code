@@ -606,7 +606,9 @@ async function launch(auto = false) {
     const data = await res.json();
     if (data.ok) {
       setLiveBadge('started', '● Lancement…');
-      toast(auto ? 'Production lancée depuis le tableau de bord.' : 'Production lancée.', 'success');
+      if (data.task && data.task.variation) selectVariation(data.task.variation);
+      if (data.notice) toast(data.notice, 'info');
+      else toast(auto ? 'Production lancée depuis le tableau de bord.' : 'Production lancée.', 'success');
     } else {
       toast(data.error || 'Impossible de lancer la production.', 'error');
     }
@@ -638,6 +640,15 @@ async function loadConfig() {
 async function loadHealth() {
   try { state.health = await apiFetch('/api/health'); } catch (e) { state.health = null; }
   renderSystem();
+  const saasChip = $('#variationChips [data-var="saas"]');
+  const saasAvailable = state.health && state.health.content_saas_available !== false;
+  if (saasChip) {
+    saasChip.disabled = !saasAvailable;
+    saasChip.title = saasAvailable ? '' : 'Service SaaS indisponible — le LLM sera utilisé.';
+  }
+  if (!saasAvailable && state.selectedVariation === 'saas' && state.health.content_llm_configured) {
+    selectVariation('llm');
+  }
   const dot = $('#serverDot');
   const label = $('#serverLabel');
   if (dot && label) {
@@ -676,7 +687,7 @@ function setVariationHint() {
   const map = {
     static: 'Template MyNichePilot identique à chaque génération, sans sujet personnalisé.',
     llm: 'Sujet, textes visuels, voix off, sous-titres et hashtags régénérés par le LLM.',
-    saas: 'Le script et les hashtags seront générés via Social-Script-Genius (/api/generate).',
+    saas: 'Nécessite Social-Script-Genius actif. Sinon, bascule explicite sur le LLM configuré.',
   };
   h.textContent = map[state.selectedVariation] || map.static;
 }
