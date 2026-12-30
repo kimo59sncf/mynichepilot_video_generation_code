@@ -1,0 +1,5 @@
+@font-face{font-family:"Cairo Tele";font-weight:800;src:url(fonts/cairo-arabic-800-normal.woff2)}
+:root{--ink:#1d2a20;--deep:#23402f;--paper:#eef2e4;--card:#fbfcf6;--line:#cbd5b8;--soft:#56654f;--go:#b5421f;--sel:#d8e6c4}
+h1{color:#ffdc8c}#state{color:#dbe8d0}canvas{background:#000}
+.shot{padding:9px}.shot i{display:block;font-style:normal;font-size:13px;color:var(--soft)}.shot[aria-current=true]{background:var(--sel);border-color:var(--deep)}.shot.cite{color:#8a5a00}.shot.bad{border-color:var(--go)}
+nav>button{margin-bottom:10px}.deux{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
