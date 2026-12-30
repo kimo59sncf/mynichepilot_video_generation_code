@@ -193,10 +193,26 @@
     <!-- DESSIN ANIMÉ -->
     <section class="section" id="section-tele">
       <div class="panel">
-        <div class="panel-head"><h3>Nouvel épisode « Vieille télé »</h3><span class="panel-tag" id="teleState">Prêt</span></div>
+        <div class="panel-head"><h3>Nouvel épisode</h3><span class="panel-tag" id="teleState">Prêt</span></div>
         <div class="control-row control-row-2">
           <div class="field">
-            <label class="field-label" for="teleEpisode">Épisode (dossier episodes/)</label>
+            <label class="field-label" for="teleTheme">Style</label>
+            <select class="input" id="teleTheme">
+              <option value="tele">Vieille télé</option>
+              <option value="anime">Anime familial</option>
+            </select>
+          </div>
+          <div class="field" id="teleVoixField" hidden>
+            <label class="field-label" for="teleVoix">Voix</label>
+            <select class="input" id="teleVoix">
+              <option value="edge">Naturelles, en ligne (Edge)</option>
+              <option value="local">Provisoire, sans internet (Kareem)</option>
+            </select>
+          </div>
+        </div>
+        <div class="control-row control-row-2">
+          <div class="field">
+            <label class="field-label" for="teleEpisode">Épisode</label>
             <select class="input" id="teleEpisode"></select>
             <p class="hint" id="teleInfo"></p>
           </div>

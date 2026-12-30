@@ -1,0 +1,68 @@
+{
+  "id": "pilote",
+  "title": "لماذا كذب آدم؟",
+  "description": "حين يخاف الطفل من الصراخ، يهرب من الحقيقة. كيف نجعل الصدق آمنًا في بيوتنا؟",
+  "hashtags": ["#التربية_السليمة", "#تربية_الأطفال", "#الصدق", "#الرفق"],
+  "scenes": [
+    { "id": "ouverture", "bg": "sky", "ambience": "birds", "hum": true, "shots": [
+      { "id": "titre", "card": "title", "dur": 5 } ] },
+    { "id": "salon", "bg": "living", "time": "day", "ambience": "birds",
+      "cast": { "adam": { "x": 620, "y": 930, "look": 0.6 }, "salma": { "x": 330, "y": 950, "look": 0.6 } },
+      "props": [ { "type": "vase", "x": 1385, "y": 688 } ],
+      "shots": [
+        { "id": "s1", "frame": "wide", "move": "push", "dur": 2.6, "emo": { "adam": "happy", "salma": "neutral" }, "pose": { "adam": "ball" }, "sfx": [["bounce", 0.5], ["bounce", 1.5]] },
+        { "id": "s2", "who": "salma", "text": "آدَمُ! أُمِّي قَالَتْ: لا كُرَةَ فِي البَيْتِ!", "frame": "medium", "on": "salma", "emo": { "salma": "angry", "adam": "happy" }, "pose": { "salma": "point", "adam": "ball" } },
+        { "id": "s3", "who": "adam", "text": "رَمْيَةٌ وَاحِدَةٌ فَقَطْ!", "frame": "medium", "on": "adam", "emo": { "adam": "laugh" }, "pose": { "adam": "ball" } },
+        { "id": "s4", "frame": "wide", "dur": 1.1, "emo": { "adam": "determined", "salma": "shock" }, "pose": { "adam": "throw" }, "fx": ["speed"], "ball": { "from": [700, 640], "to": [1385, 610], "arc": 200 }, "sfx": [["whoosh", 0.05]] },
+        { "id": "s5", "frame": "prop", "at": [1385, 640], "dur": 1.7, "move": "shake", "fx": ["impact"], "props": [ { "type": "vase", "x": 1385, "y": 688, "state": "breaking" } ], "sfx": [["crash", 0.05]] },
+        { "id": "s6", "who": "adam", "text": "يا رَبِّ... مَزْهَرِيَّةُ جَدَّتِي!", "frame": "close", "on": "adam", "move": "push", "emo": { "adam": "shock" }, "props": [], "pad": 0.7 } ] },
+    { "id": "colere", "bg": "living", "time": "day", "ambience": "room",
+      "cast": { "adam": { "x": 620, "y": 930, "look": 0.7 }, "salma": { "x": 390, "y": 950, "look": 0.7 }, "father": { "x": 1130, "y": 930, "look": -0.7 }, "grandma": { "x": 1690, "y": 915, "look": -0.7 } },
+      "props": [ { "type": "vase", "x": 1385, "y": 688, "state": "broken" } ],
+      "shots": [
+        { "id": "c1", "who": "father", "text": "مَا هَذَا الصَّوْتُ؟ مَنْ كَسَرَ المَزْهَرِيَّةَ؟", "frame": "medium", "on": "father", "emo": { "father": "angry", "adam": "fear", "salma": "shock", "grandma": "sad" }, "pose": { "father": "point" }, "fx": ["focus"], "move": "shake", "lead": 0.6, "sfx": [["steps", 0]] },
+        { "id": "c2", "who": "adam", "thought": true, "text": "قَلْبِي يَدُقُّ بِسُرْعَةٍ... إِنْ قُلْتُ الحَقِيقَةَ، سَيَغْضَبُ أَكْثَرَ.", "frame": "extreme", "on": "adam", "move": "push", "emo": { "adam": "fear" }, "fx": ["dark"], "sfx": [["heart", 0], ["heart", 0.8], ["heart", 1.6], ["heart", 2.4], ["heart", 3.2], ["heart", 4.0]] },
+        { "id": "c3", "who": "adam", "text": "سَلْمَى... سَلْمَى هِيَ الَّتِي كَسَرَتْهَا!", "frame": "two", "on": ["adam", "salma"], "emo": { "adam": "guilty", "salma": "shock", "father": "angry" }, "look": { "adam": -0.8 }, "pose": { "adam": "pointBack" } },
+        { "id": "c4", "who": "salma", "text": "أَنَا؟ لا! لَمْ أَفْعَلْ شَيْئًا!", "frame": "close", "on": "salma", "emo": { "salma": "cry" }, "pose": { "salma": "chest" }, "fx": ["flash"] },
+        { "id": "c5", "who": "father", "text": "سَلْمَى! اِذْهَبِي إِلَى غُرْفَتِكِ!", "frame": "close", "on": "father", "emo": { "father": "angry" }, "fx": ["focus"], "speed": 1.05 },
+        { "id": "c6", "frame": "wide", "move": "pull", "dur": 3, "emo": { "adam": "guilty", "salma": "cry", "father": "angry", "grandma": "sad" }, "pose": { "father": "hips", "salma": "chest" }, "look": { "adam": -0.4, "salma": 0 } },
+        { "id": "c7", "frame": "close", "on": "grandma", "dur": 2.2, "move": "push", "emo": { "grandma": "sad" } } ] },
+    { "id": "grandmere", "bg": "living", "time": "evening", "ambience": "clock",
+      "cast": { "father": { "x": 740, "y": 940, "look": 0.7 }, "grandma": { "x": 1110, "y": 940, "look": -0.7 } },
+      "props": [ { "type": "vase", "x": 1385, "y": 688, "state": "broken" } ],
+      "shots": [
+        { "id": "g1", "who": "grandma", "text": "يَا بُنَيَّ، هَلْ تَذْكُرُ النَّافِذَةَ الَّتِي كَسَرْتَهَا وَأَنْتَ صَغِيرٌ؟", "frame": "wide", "move": "push", "emo": { "grandma": "gentle", "father": "sad" }, "pose": { "grandma": "chest", "father": "idle" } },
+        { "id": "g2", "who": "father", "text": "نَعَمْ... قُلْتُ لَكِ إِنَّ الرِّيحَ كَسَرَتْهَا.", "frame": "medium", "on": "father", "emo": { "father": "guilty" } },
+        { "id": "g3", "who": "grandma", "text": "وَلِمَاذَا كَذَبْتَ؟", "frame": "close", "on": "grandma", "emo": { "grandma": "gentle" } },
+        { "id": "g4", "who": "father", "text": "كُنْتُ خَائِفًا مِنَ الصُّرَاخِ.", "frame": "close", "on": "father", "move": "push", "emo": { "father": "sad" }, "lead": 0.8, "pad": 1.1 },
+        { "id": "g5", "who": "grandma", "text": "الطِّفْلُ الخَائِفُ لا يَبْحَثُ عَنِ الحَقِيقَةِ... بَلْ يَبْحَثُ عَنِ الأَمَانِ.", "frame": "two", "on": ["father", "grandma"], "emo": { "grandma": "gentle", "father": "think" }, "pose": { "grandma": "open" }, "pad": 1 } ] },
+    { "id": "rifq", "bg": "pattern", "hum": true, "shots": [
+      { "id": "hadith1", "card": "quote", "text": "إِنَّ الرِّفْقَ لَا يَكُونُ فِي شَيْءٍ إِلَّا زَانَهُ، وَلَا يُنْزَعُ مِنْ شَيْءٍ إِلَّا شَانَهُ", "intro": "قال رسول الله ﷺ", "source": "صحيح مسلم، ٢٥٩٤", "verifie": true, "dur": 8 } ] },
+    { "id": "chambre", "bg": "bedroom", "time": "night", "ambience": "rain",
+      "cast": { "adam": { "x": 760, "y": 945, "look": 0.6 }, "father": { "x": 1120, "y": 960, "look": -0.7 } },
+      "shots": [
+        { "id": "b1", "frame": "wide", "move": "push", "dur": 2.6, "cast": ["adam"], "emo": { "adam": "sad" }, "look": { "adam": -0.3 } },
+        { "id": "b2", "who": "father", "text": "آدَمُ... صَرَخْتُ اليَوْمَ وَأَخَفْتُكَ. أَنَا آسِفٌ.", "frame": "two", "on": ["adam", "father"], "emo": { "father": "sad", "adam": "sad" }, "pose": { "father": "chest" } },
+        { "id": "b3", "who": "father", "text": "لَنْ أَصْرُخَ. أُرِيدُ فَقَطْ أَنْ أَفْهَمَ مَا حَدَثَ.", "frame": "close", "on": "father", "emo": { "father": "gentle" } },
+        { "id": "b4", "who": "adam", "text": "أَنَا كَسَرْتُهَا يَا أَبِي... وَكَذَبْتُ لِأَنَّنِي خِفْتُ.", "frame": "close", "on": "adam", "move": "push", "emo": { "adam": "cry" }, "lead": 0.9, "pad": 1 },
+        { "id": "b5", "who": "father", "text": "شُكْرًا لِأَنَّكَ قُلْتَ الحَقِيقَةَ. هَذِهِ شَجَاعَةٌ.", "frame": "medium", "on": "father", "emo": { "father": "happy" }, "pose": { "father": "open" }, "fx": ["sparkle"] },
+        { "id": "b6", "who": "father", "text": "لَكِنَّ سَلْمَى حَزِينَةٌ الآنَ. كَيْفَ نُصْلِحُ ذَلِكَ؟", "frame": "two", "on": ["adam", "father"], "emo": { "father": "gentle", "adam": "think" } },
+        { "id": "b7", "who": "adam", "text": "أَعْتَذِرُ لَهَا، وَنُصْلِحُ المَزْهَرِيَّةَ مَعًا!", "frame": "medium", "on": "adam", "emo": { "adam": "determined" }, "pose": { "adam": "chest" } } ] },
+    { "id": "matin", "bg": "living", "time": "morning", "ambience": "birds",
+      "cast": { "salma": { "x": 560, "y": 950, "look": 0.6 }, "adam": { "x": 800, "y": 940, "look": -0.6 }, "father": { "x": 1080, "y": 930, "look": -0.6 }, "mother": { "x": 1560, "y": 915, "look": -0.6 }, "grandma": { "x": 1770, "y": 925, "look": -0.6 } },
+      "props": [ { "type": "vase", "x": 1385, "y": 688, "state": "repaired" } ],
+      "shots": [
+        { "id": "m1", "who": "adam", "text": "سَامِحِينِي يَا سَلْمَى. أَنَا الَّذِي كَسَرَ المَزْهَرِيَّةَ.", "frame": "two", "on": ["salma", "adam"], "emo": { "adam": "guilty", "salma": "sad" }, "pose": { "adam": "chest" } },
+        { "id": "m2", "who": "father", "text": "وَأَنَا أَعْتَذِرُ لَكِ، حَكَمْتُ قَبْلَ أَنْ أَسْمَعَكِ.", "frame": "medium", "on": "father", "emo": { "father": "gentle" }, "pose": { "father": "chest" } },
+        { "id": "m3", "who": "salma", "text": "سَامَحْتُكُمَا! وَلَكِنْ... لا كُرَةَ فِي البَيْتِ!", "frame": "close", "on": "salma", "emo": { "salma": "happy" }, "fx": ["sparkle"] },
+        { "id": "m4", "who": "mother", "text": "أَحْسَنْتُمْ. فِي بَيْتِنَا، الصِّدْقُ أَمَانٌ.", "frame": "medium", "on": "mother", "emo": { "mother": "happy", "grandma": "happy" } },
+        { "id": "m5", "frame": "wide", "move": "pull", "dur": 3.2, "emo": { "adam": "laugh", "salma": "laugh", "father": "happy", "mother": "happy", "grandma": "happy" }, "pose": { "father": "open" }, "fx": ["sparkle"] } ] },
+    { "id": "sidq", "bg": "pattern", "hum": true, "shots": [
+      { "id": "hadith2", "card": "quote", "text": "إِنَّ الصِّدْقَ يَهْدِي إِلَى الْبِرِّ، وَإِنَّ الْبِرَّ يَهْدِي إِلَى الْجَنَّةِ", "intro": "قال رسول الله ﷺ", "source": "صحيح البخاري، ٦٠٩٤", "verifie": true, "dur": 8 } ] },
+    { "id": "parents", "bg": "pattern", "ambience": "room", "shots": [
+      { "id": "p1", "card": "parents", "tip": 1, "title": "اهدأ قبل أن تسأل", "who": "narrator", "text": "لِلْوَالِدَيْنِ: اِهْدَأْ قَبْلَ أَنْ تَسْأَلَ. الطِّفْلُ الَّذِي يَخَافُ العِقَابَ يَتَعَلَّمُ إِخْفَاءَ الخَطَأِ، لا إِصْلَاحَهُ." },
+      { "id": "p2", "card": "parents", "tip": 2, "title": "اسأل: ماذا حدث؟", "who": "narrator", "text": "اِسْأَلْ: مَاذَا حَدَثَ؟ بَدَلًا مِنْ: مَنْ فَعَلَ هَذَا؟ فَالسُّؤَالُ الأَوَّلُ يَفْتَحُ الحِوَارَ." },
+      { "id": "p3", "card": "parents", "tip": 3, "title": "اشكر الصدق، ثم أصلحا الخطأ معًا", "who": "narrator", "text": "اُشْكُرِ الصِّدْقَ أَوَّلًا، ثُمَّ أَصْلِحَا الخَطَأَ مَعًا. فَالصِّدْقُ لا يُلْغِي المَسْؤُولِيَّةَ، بَلْ يَجْعَلُهَا مُمْكِنَةً." } ] },
+    { "id": "fin", "bg": "sky", "time": "evening", "ambience": "birds", "hum": true, "shots": [ { "id": "end", "card": "end", "text": "ما الذي يساعدك على قول الحقيقة؟", "dur": 6 } ] }
+  ]
+}

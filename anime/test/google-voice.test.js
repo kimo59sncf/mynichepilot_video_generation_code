@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gv-')); process.env.STUDIO_EPISODES = tmp;
+let hits = 0, status = 200, seen;
+const srv = http.createServer((q, s) => { hits++; let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { seen = JSON.parse(b); s.writeHead(status, { 'Content-Type': 'application/json' }); s.end(JSON.stringify(status === 200 ? { audioContent: Buffer.from('son').toString('base64') } : { error: { message: 'clé refusée' } })); }); });
+await new Promise((r) => srv.listen(0, '127.0.0.1', r)); process.env.GOOGLE_TTS_URL = `http://127.0.0.1:${srv.address().port}`;
+const { googleVoice, usage, MONTHLY_LIMIT } = await import('../tools/google-voice.js');
+test.after(() => { srv.close(); srv.closeAllConnections(); fs.rmSync(tmp, { recursive: true }); });
+test('écrit le son et compte les caractères', async () => { await googleVoice('مرحبا', 'Kore', 1, `${tmp}/a.wav`); assert.equal(fs.readFileSync(`${tmp}/a.wav`, 'utf8'), 'son'); assert.equal(usage(), 5); assert.equal(seen.voice.name, 'ar-XA-Chirp3-HD-Kore'); });
+test('un refus de Google est expliqué', async () => { status = 403; await assert.rejects(googleVoice('ا', 'Kore', 1, `${tmp}/b.wav`), /clé refusée/); assert.ok(!fs.existsSync(`${tmp}/b.wav`)); status = 200; });
+test('au plafond, rien n’est envoyé', async () => { const n = hits; fs.writeFileSync(`${tmp}/.voix-google.json`, JSON.stringify({ month: new Date().toISOString().slice(0, 7), chars: MONTHLY_LIMIT })); await assert.rejects(googleVoice('ا', 'Kore', 1, `${tmp}/c.wav`), /Plafond/); assert.equal(hits, n); });

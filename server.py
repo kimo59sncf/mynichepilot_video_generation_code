@@ -45,6 +45,8 @@ WORK_DIR = os.path.join(BASE_DIR, ".work")
 GEN_SCRIPT = os.path.join(BASE_DIR, "generate_video_mynichepilot.py")
 TELE_SCRIPT = os.path.join(BASE_DIR, "theme_tele.py")
 EPISODES_DIR = os.path.join(BASE_DIR, "episodes")
+ANIME_DIR = os.path.join(BASE_DIR, "anime")
+ANIME_VOICES = ("edge", "local")
 
 PY_MAJOR, PY_MINOR = sys.version_info[:2]
 PY_VERSION = f"{PY_MAJOR}.{PY_MINOR}.{sys.version_info.micro}"
@@ -262,6 +264,8 @@ class PipelineManager:
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
         env["PYTHONUNBUFFERED"] = "1"
+        if task.get("theme") == "anime":
+            env.update(STUDIO_OUT=OUTPUT_DIR, STUDIO_VOIX=task["voix"], STUDIO_PYTHON=sys.executable)
         ff = find_ffmpeg()
         if ff:
             env["PATH"] = os.path.dirname(ff) + os.pathsep + env.get("PATH", "")
@@ -359,6 +363,39 @@ def list_episodes():
     return items
 
 
+def anime_problem():
+    """Raison pour laquelle le style « Anime familial » ne peut pas tourner, ou None."""
+    node = shutil.which("node")
+    if not node:
+        return "Le style Anime familial a besoin de Node.js 22 ou plus : https://nodejs.org"
+    try:
+        major = int(subprocess.run([node, "-p", "process.versions.node"], capture_output=True, text=True, timeout=10).stdout.split(".")[0])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "Node.js ne répond pas. Réinstallez-le depuis https://nodejs.org"
+    if major < 22:
+        return f"Node.js {major} est trop ancien : installez la version 22 ou plus."
+    if not os.path.isdir(os.path.join(ANIME_DIR, "node_modules")):
+        return "Style non installé : lancez « npm ci » dans le dossier anime, puis redémarrez."
+    return None
+
+
+def list_anime():
+    """Épisodes du style « Anime familial » (dossier anime/episodes)."""
+    problem = anime_problem()
+    if problem:
+        return [], problem
+    try:
+        p = subprocess.run([shutil.which("node"), os.path.join(ANIME_DIR, "tools", "liste.js")],
+                           capture_output=True, text=True, encoding="utf-8", timeout=20, check=True)
+        return json.loads(p.stdout), None
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return [], f"Lecture des épisodes impossible : {exc}"
+
+
+def is_cartoon(video):
+    return video.startswith(("tele_", "anime_"))
+
+
 def tele_sheet_path(video):
     return os.path.join(OUTPUT_DIR, video[:-4] + ".json")
 
@@ -368,6 +405,9 @@ def build_command(task):
     if task.get("theme") == "tele":
         return [sys.executable, TELE_SCRIPT, "--episode", os.path.join(EPISODES_DIR, task["episode"]),
                 "--format", task["format"], "--output-dir", OUTPUT_DIR]
+    if task.get("theme") == "anime":
+        return [shutil.which("node") or "node", os.path.join(ANIME_DIR, "tools", "produire.js"),
+                "--episode=" + task["episode"], "--format=" + task["format"]]
     cmd = [
         sys.executable, GEN_SCRIPT,
         "--output-dir", task.get("output_dir") or OUTPUT_DIR,
@@ -435,7 +475,7 @@ def list_videos():
             sheet = None
             if fn.endswith(".part.mp4"):
                 continue
-            if fn.startswith("tele_") and os.path.isfile(tele_sheet_path(fn)):
+            if is_cartoon(fn) and os.path.isfile(tele_sheet_path(fn)):
                 with open(tele_sheet_path(fn), encoding="utf-8") as fh:
                     sheet = json.load(fh)
                 cap = {"title": sheet["titre"], "caption": "\n".join([sheet["titre"], sheet["description"], *sheet["sources"]]),
@@ -445,7 +485,7 @@ def list_videos():
                 "size": st.st_size,
                 "mtime": st.st_mtime,
                 "is_master": fn.startswith("MyNichePilot_Publicite"),
-                "theme": "tele" if fn.startswith("tele_") else None,
+                "theme": fn.split("_")[0] if is_cartoon(fn) else None,
                 "statut": sheet.get("statut") if sheet else None,
                 "sequence_id": inff_sequence_id(fn),
                 "caption_title": cap["title"] if cap else None,
@@ -649,7 +689,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._json({"videos": list_videos()})
             return
         if route == "episodes":
-            self._json({"episodes": list_episodes()})
+            anime, problem = list_anime()
+            self._json({"episodes": list_episodes(), "anime": anime, "anime_probleme": problem})
             return
         if route == "events":
             self._serve_events()
@@ -704,7 +745,16 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/tele/run":
             body = self._read_json_body()
-            known = {e["file"]: e for e in list_episodes()}
+            theme = str(body.get("theme") or "tele")
+            voix = str(body.get("voix") or "edge")
+            if theme not in ("tele", "anime") or (theme == "anime" and voix not in ANIME_VOICES):
+                self._json({"ok": False, "error": "Style ou voix inconnu."}, 400)
+                return
+            items, problem = list_anime() if theme == "anime" else (list_episodes(), None)
+            if problem:
+                self._json({"ok": False, "error": problem}, 400)
+                return
+            known = {e["file"]: e for e in items}
             ep = known.get(str(body.get("episode") or ""))
             fmt = str(body.get("format") or "9x16")
             if ep is None or fmt not in ("9x16", "16x9", "tous"):
@@ -713,7 +763,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             if ep["erreur"]:
                 self._json({"ok": False, "error": ep["erreur"]}, 400)
                 return
-            if not manager.start({"theme": "tele", "episode": ep["file"], "format": fmt}):
+            if not manager.start({"theme": theme, "episode": ep["file"], "format": fmt, "voix": voix}):
                 self._json({"ok": False, "error": "Un pipeline est déjà en cours", "status": "running"}, 409)
                 return
             self._json({"ok": True, "status": "running"})
@@ -722,7 +772,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/tele/statut":
             body = self._read_json_body()
             name, statut = sanitize_path_component(str(body.get("video") or "")), body.get("statut")
-            if not name or not name.startswith("tele_") or not os.path.isfile(tele_sheet_path(name)) or statut not in ("a_valider", "valide", "refuse"):
+            if not name or not is_cartoon(name) or not os.path.isfile(tele_sheet_path(name)) or statut not in ("a_valider", "valide", "refuse"):
                 self._json({"ok": False, "error": "Vidéo ou statut inconnu."}, 400)
                 return
             with open(tele_sheet_path(name), encoding="utf-8") as fh:

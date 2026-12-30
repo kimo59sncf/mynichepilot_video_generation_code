@@ -1,5 +1,7 @@
 # Thème « Vieille télé »
 
+(Le style « Anime familial » a ses propres épisodes : voir `anime/README.md`.)
+
 Un épisode = un fichier `.json` dans ce dossier. Production depuis l'onglet **Dessin animé**, ou :
 
     python theme_tele.py --episode episodes/ghars_sadaqa.json --format tous

@@ -141,7 +141,7 @@ function switchSection(name) {
   $('#pageTitle').textContent = SECTION_TITLES[name] || name;
   $('#pageSubtitle').textContent = name === 'studio'
     ? 'Lance et supervise la génération en direct'
-    : name === 'tele' ? 'Thème « Vieille télé », 100 % code' : 'Production vidéo publicitaire 9:16';
+    : name === 'tele' ? 'Vieille télé ou Anime familial, 100 % code' : 'Production vidéo publicitaire 9:16';
 }
 
 function bindNav() {
@@ -266,7 +266,14 @@ function renderVideos() {
 const TELE_STATUTS = { a_valider: 'À valider', valide: 'Validée', refuse: 'Refusée' };
 
 async function loadEpisodes() {
-  try { state.episodes = (await apiFetch('/api/episodes')).episodes || []; } catch (e) { state.episodes = []; }
+  try { state.catalogue = await apiFetch('/api/episodes'); } catch (e) { state.catalogue = {}; }
+  fillEpisodes();
+}
+
+function fillEpisodes() {
+  const anime = $('#teleTheme').value === 'anime';
+  state.episodes = (anime ? state.catalogue.anime : state.catalogue.episodes) || [];
+  $('#teleVoixField').hidden = !anime;
   const select = $('#teleEpisode');
   const keep = select.value;
   select.innerHTML = state.episodes.map((e) => `<option value="${escapeHtml(e.file)}">${escapeHtml(e.titre)}</option>`).join('');
@@ -277,7 +284,8 @@ async function loadEpisodes() {
 function showEpisode() {
   const e = (state.episodes || []).find((x) => x.file === $('#teleEpisode').value);
   $('#teleRun').disabled = !e || Boolean(e.erreur) || state.running;
-  $('#teleInfo').textContent = !e ? 'Aucun épisode dans le dossier episodes/.'
+  const anime = $('#teleTheme').value === 'anime';
+  $('#teleInfo').textContent = !e ? (anime && state.catalogue?.anime_probleme) || `Aucun épisode dans le dossier ${anime ? 'anime/episodes/' : 'episodes/'}.`
     : e.erreur || `${e.repliques} répliques. ${e.sources.length ? 'Sources : ' + e.sources.join(', ') : 'Aucune citation religieuse.'}`;
 }
 
@@ -292,13 +300,13 @@ async function postTele(path, body) {
 
 function renderTele() {
   const grid = $('#teleGrid');
-  const items = state.videos.filter((v) => v.theme === 'tele');
+  const items = state.videos.filter((v) => v.theme);
   $('#teleState').textContent = state.running ? 'Production en cours' : 'Prêt';
   grid.innerHTML = items.length ? items.map((v) => `
     <article class="video-card">
       <div class="v-head"><div class="v-info">
         <div class="v-name" dir="auto">${escapeHtml(v.caption_title || v.name)}</div>
-        <div class="v-meta">${/16x9/.test(v.name) ? 'Paysage' : 'Vertical'} · ${fmtSize(v.size)} · ${TELE_STATUTS[v.statut] || ''}</div>
+        <div class="v-meta">${v.theme === 'anime' ? 'Anime familial' : 'Vieille télé'} · ${/16x9/.test(v.name) ? 'Paysage' : 'Vertical'} · ${fmtSize(v.size)} · ${TELE_STATUTS[v.statut] || ''}</div>
       </div></div>
       <video controls preload="metadata" playsinline src="/api/video/${encodeURIComponent(v.name)}?v=${Math.floor(v.mtime)}"></video>
       ${v.caption ? `<p class="v-caption-text" dir="rtl" style="white-space:pre-line">${escapeHtml(v.caption)}</p>` : ''}
@@ -311,9 +319,10 @@ function renderTele() {
 }
 
 function bindTele() {
+  $('#teleTheme').addEventListener('change', fillEpisodes);
   $('#teleEpisode').addEventListener('change', showEpisode);
   $('#teleRun').addEventListener('click', async () => {
-    if (await postTele('run', { episode: $('#teleEpisode').value, format: $('#teleFormat').value })) toast('Production lancée. Le détail est dans le Studio.', 'success');
+    if (await postTele('run', { theme: $('#teleTheme').value, voix: $('#teleVoix').value, episode: $('#teleEpisode').value, format: $('#teleFormat').value })) toast('Production lancée. Le détail est dans le Studio.', 'success');
   });
   $('#teleGrid').addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-statut]');

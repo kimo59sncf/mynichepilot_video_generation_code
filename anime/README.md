@@ -1,0 +1,35 @@
+# Style « Anime familial » (التربية السليمة)
+
+Dans MyNichePilot : onglet **Dessin animé**, style **Anime familial**. Il faut Node.js 22 ou plus ;
+`launch_interface.bat` installe le reste. À la main : `npm ci` dans ce dossier.
+
+- **Voix Edge** : naturelles et gratuites, mais internet est nécessaire et le service n'est pas officiel.
+- **Voix Kareem** : hors ligne, après `npm run setup`.
+- Pour écrire ou modifier un épisode : `npm run studio`, puis http://localhost:4321.
+
+Fabrique des épisodes animés 2D en arabe, sur votre ordinateur, sans abonnement.
+
+## Installer
+Il faut [Node.js 22](https://nodejs.org) et [ffmpeg](https://ffmpeg.org). Puis, dans ce dossier :
+
+    npm install
+    npm run setup     # télécharge la voix arabe (67 Mo)
+    npm run studio    # ouvre http://localhost:4321
+
+## Faire un épisode
+1. « Nouvel épisode », puis ajoutez des scènes et des plans.
+2. Écrivez les répliques avec leurs voyelles (تشكيل) : la voix prononce mieux.
+3. Remplacez les voix de synthèse par de vraies voix : bouton « Enregistrer ma voix » ou import d'un fichier.
+4. « Exporter en MP4 ». Seules les scènes modifiées sont recalculées.
+
+Sans la page : `npm run render -- pilote` (ajoutez `--sans-sous-titres` si besoin). Le film et le fichier `.srt` sont dans `out/`.
+
+## Où sont les choses
+- `episodes/<nom>/episode.json` : le scénario ; `voices/` : vos enregistrements.
+- `series/cast.json` : noms et réglages de voix. `engine/characters.js` : dessin des personnages.
+- `engine/backgrounds.js` : décors (salon, chambre, cuisine, parc, ciel, motif).
+
+## Avant de publier
+- Faire relire les citations religieuses par une personne compétente. Le studio exige une source, il ne vérifie pas l'exactitude.
+- Vérifier les droits de la voix de synthèse « kareem » : sa fiche renvoie à https://github.com/AliMokhammad/arabicttstrain/ sans nommer de licence.
+- Polices Cairo et Amiri : licence libre OFL. Bruitages et fredonnements : créés par le studio, sans instrument.

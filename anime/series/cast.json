@@ -1,0 +1,134 @@
+{
+  "adam": {
+    "name": "آدم",
+    "role": "Fils, 8 ans",
+    "look": "adam",
+    "voice": {
+      "speed": 1.0,
+      "pitch": 1.32,
+      "formant": 1.22
+    },
+    "google": {
+      "name": "Leda",
+      "speed": 1.0,
+      "pitch": 1.12,
+      "formant": 1.1
+    },
+    "edge": {
+      "name": "ar-JO-SanaNeural",
+      "speed": 1.0,
+      "pitch": 1.14,
+      "formant": 1.12
+    }
+  },
+  "salma": {
+    "name": "سلمى",
+    "role": "Fille, 6 ans",
+    "look": "salma",
+    "voice": {
+      "speed": 0.98,
+      "pitch": 1.5,
+      "formant": 1.28
+    },
+    "google": {
+      "name": "Zephyr",
+      "speed": 1.0,
+      "pitch": 1.2,
+      "formant": 1.15
+    },
+    "edge": {
+      "name": "ar-EG-SalmaNeural",
+      "speed": 1.0,
+      "pitch": 1.24,
+      "formant": 1.18
+    }
+  },
+  "father": {
+    "name": "الأب",
+    "role": "Père",
+    "look": "father",
+    "voice": {
+      "speed": 0.95,
+      "pitch": 1.0,
+      "formant": 1.0
+    },
+    "google": {
+      "name": "Charon",
+      "speed": 0.98,
+      "pitch": 1,
+      "formant": 1
+    },
+    "edge": {
+      "name": "ar-SA-HamedNeural",
+      "speed": 0.97,
+      "pitch": 1,
+      "formant": 1
+    }
+  },
+  "mother": {
+    "name": "الأم",
+    "role": "Mère",
+    "look": "mother",
+    "voice": {
+      "speed": 0.95,
+      "pitch": 1.36,
+      "formant": 1.14
+    },
+    "google": {
+      "name": "Kore",
+      "speed": 1.0,
+      "pitch": 1,
+      "formant": 1
+    },
+    "edge": {
+      "name": "ar-SA-ZariyahNeural",
+      "speed": 0.97,
+      "pitch": 1,
+      "formant": 1
+    }
+  },
+  "grandma": {
+    "name": "الجدة",
+    "role": "Grand-mère",
+    "look": "grandma",
+    "voice": {
+      "speed": 0.86,
+      "pitch": 1.2,
+      "formant": 1.1
+    },
+    "google": {
+      "name": "Gacrux",
+      "speed": 0.92,
+      "pitch": 1,
+      "formant": 1
+    },
+    "edge": {
+      "name": "ar-AE-FatimaNeural",
+      "speed": 0.86,
+      "pitch": 0.96,
+      "formant": 1
+    }
+  },
+  "narrator": {
+    "name": "الراوي",
+    "role": "Voix off",
+    "look": null,
+    "voice": {
+      "speed": 0.9,
+      "pitch": 0.96,
+      "formant": 1.0
+    },
+    "google": {
+      "name": "Orus",
+      "speed": 0.95,
+      "pitch": 1,
+      "formant": 1
+    },
+    "edge": {
+      "name": "ar-JO-TaimNeural",
+      "speed": 0.94,
+      "pitch": 1,
+      "formant": 1
+    }
+  }
+}

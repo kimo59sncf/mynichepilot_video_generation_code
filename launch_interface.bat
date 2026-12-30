@@ -28,6 +28,16 @@ if errorlevel 1 (
     echo.
 )
 
+rem Style "Anime familial" : facultatif, installe seulement si Node.js est present
+where node >nul 2>nul
+if not errorlevel 1 if not exist "anime\node_modules" (
+    echo [INFO] Installation du style Anime familial...
+    pushd anime
+    call npm ci
+    popd
+    echo.
+)
+
 echo [OK]   Demarrage du serveur sur http://127.0.0.1:%PORT%
 echo [OK]   Arret du serveur : Ctrl+C dans cette fenetre.
 echo.
