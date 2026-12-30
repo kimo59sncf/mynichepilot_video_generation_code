@@ -21,7 +21,7 @@ if errorlevel 1 (
 )
 
 rem Verifie / installe les dependances
-python -c "import PIL, numpy, scipy, edge_tts" >nul 2>nul
+python -c "import PIL, numpy, scipy, edge_tts, arabic_reshaper, bidi, fontTools" >nul 2>nul
 if errorlevel 1 (
     echo [INFO] Installation des dependances Python depuis requirements.txt...
     python -m pip install -r requirements.txt
