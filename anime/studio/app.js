@@ -2,9 +2,12 @@ import { createPainter, FRAMES, MOVES } from '/engine/frame.js';
 import { EMOTIONS, POSES } from '/engine/characters.js';
 import { EFFECTS } from '/engine/effects.js';
 import { strip } from '/engine/timeline.js';
+import { FORMATS } from '/engine/frame.js';
+import { api, mixUrl, ask, saveFilm, onStatus, online } from './backend.js';
 
 const $ = (i) => document.getElementById(i), ctx = $('cv').getContext('2d'), audio = $('audio');
-const draw = createPainter((w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+let draw = createPainter(canvas);
 const FR = {
   living: 'Salon', bedroom: 'Chambre', kitchen: 'Cuisine', park: 'Parc', sky: 'Ciel', pattern: 'Motif géométrique', day: 'Jour', morning: 'Matin', evening: 'Soir', night: 'Nuit',
   birds: 'Oiseaux', rain: 'Pluie', room: 'Calme', clock: 'Horloge', wide: 'Large', medium: 'Moyen', close: 'Gros plan', extreme: 'Très gros plan', two: 'À plusieurs', prop: 'Objet', push: 'Avancer', pull: 'Reculer', shake: 'Secousse',
@@ -12,9 +15,9 @@ const FR = {
   idle: 'Au repos', hips: 'Mains aux hanches', chest: 'Main sur le cœur', point: 'Montre du doigt', pointBack: 'Désigne derrière', open: 'Bras ouverts', ball: 'Tient le ballon', throw: 'Lance',
   focus: 'Lignes de tension', impact: 'Impact', speed: 'Vitesse', flash: 'Éclair', dark: 'Assombri', sparkle: 'Étincelles', title: 'Titre', quote: 'Citation', parents: 'Conseil aux parents', end: 'Fin',
 };
+onStatus((t) => { $('state').textContent = t; });
 let meta, ep, prev, sel = null, pos = 0, playing = false, saveTimer, seq = 0, shownKey, rec, dirty = false, saving = Promise.resolve();
 
-const api = async (u, o) => { let r; try { r = await fetch(u, o); } catch { throw new Error('Le studio ne répond plus. Vérifiez que la commande « npm run studio » tourne encore.'); } const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? `Erreur ${r.status}`); return j; };
 const show = (m) => { $('error').hidden = !m; $('error').textContent = m ?? ''; };
 const guard = (f) => async (...a) => { try { await f(...a); } catch (e) { show(e.message); $('state').textContent = ''; } };
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e; };
@@ -36,8 +39,8 @@ async function flush() {
 async function refresh() {
   const n = ++seq, id = ep.id; $('state').textContent = 'Préparation des voix…';
   const p = await api(`/api/episodes/${id}/preview`); if (n !== seq || id !== ep.id) return;
-  prev = p; show(); $('state').textContent = dirty ? 'Modification en cours…' : 'Enregistré';
-  if (shownKey !== id + p.key) { shownKey = id + p.key; pause(); audio.src = `/api/episodes/${id}/mix?${p.key}`; }
+  prev = p; show(p.warning); $('state').textContent = dirty ? 'Modification en cours…' : 'Enregistré';
+  if (shownKey !== id + p.key) { shownKey = id + p.key; pause(); audio.src = mixUrl(id, p.key); }
   $('seek').max = p.c.total; pos = Math.min(pos, p.c.total - 0.05); paint(); if (!$('panel').contains(document.activeElement)) renderPanel();
 }
 const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
@@ -50,11 +53,11 @@ $('seek').oninput = () => { pos = +$('seek').value; if (playing) audio.currentTi
 
 function choose(id) {
   sel = id; const { sc, s } = find(id), psc = prev?.c.scenes.find((x) => x.id === sc?.id), ps = psc?.shots.find((x) => x.id === s?.id);
-  if (psc) { pause(); pos = psc.start + (ps ? ps.start + Math.min(ps.dur * 0.5, 2.2) : 0.6); paint(); } renderList(); renderPanel();
+  if (psc) { pause(); pos = psc.start + (ps ? ps.start + Math.min(ps.dur * 0.5, 2.2) : 0.6); paint(); } renderList(); renderPanel(); if (matchMedia('(max-width:1000px)').matches) $('panel').scrollIntoView({ block: 'start' });
 }
 function renderList() {
   $('list').replaceChildren(...ep.scenes.map((sc, i) => { const t = h('button', { onclick: () => choose(sc.id) }, `Scène ${i + 1} : ${FR[sc.bg]}`); t.setAttribute('aria-current', sel === sc.id);
-    return h('div', { className: 'scene' }, t, ...sc.shots.map((s) => { const b = h('button', { className: 'shot', dir: 'rtl', onclick: () => choose(s.id) }, h('b', {}, s.card ? FR[s.card] : s.who ? meta.cast[s.who]?.name : 'Plan muet'), strip(s.text ?? '') || (s.card ? '' : `${s.dur} s`)); b.setAttribute('aria-current', sel === s.id); return b; })); }));
+    return h('div', { className: 'scene' }, t, ...sc.shots.map((s) => { const b = h('button', { className: 'shot', dir: 'rtl', onclick: () => choose(s.id) }, h('b', {}, s.card ? FR[s.card] : s.who ? meta.cast[s.who]?.name : 'Plan muet'), strip(s.text ?? '') || (s.card ? '' : h('span', { dir: 'ltr' }, `${s.dur} s`))); b.setAttribute('aria-current', sel === s.id); return b; })); }));
 }
 function mover(arr, item) { const i = arr.indexOf(item), go = (d) => () => { arr.splice(i, 1); arr.splice(i + d, 0, item); changed(true); }; return [h('button', { onclick: go(-1), disabled: i === 0 }, 'Monter'), h('button', { onclick: go(1), disabled: i === arr.length - 1 }, 'Descendre')]; }
 const newShot = (sc) => { const who = Object.keys(sc.cast ?? {})[0]; return who ? { id: uid('plan'), who, text: 'نَعَمْ.', frame: 'medium', on: who, emo: { [who]: 'neutral' } } : { id: uid('plan'), dur: 3, frame: 'wide' }; };
@@ -83,7 +86,7 @@ function renderPanel() {
     }
   }
   const i = sc.shots.indexOf(s);
-  out.push(h('div', { className: 'row' }, ...mover(sc.shots, s), h('button', { onclick: () => { const n = newShot(sc); sc.shots.splice(i + 1, 0, n); sel = n.id; changed(true); } }, 'Ajouter un plan après'), h('button', { className: 'quiet', disabled: sc.shots.length < 2, onclick: () => { if (confirm('Supprimer ce plan ?')) { sc.shots.splice(i, 1); sel = sc.id; changed(true); } } }, 'Supprimer le plan')));
+  out.push(h('div', { className: 'row' }, ...mover(sc.shots, s), h('button', { onclick: () => { const n = newShot(sc); sc.shots.splice(i + 1, 0, n); sel = n.id; changed(true); } }, 'Ajouter un plan après'), h('button', { className: 'quiet', disabled: sc.shots.length < 2, onclick: async () => { if (await ask('Supprimer ce plan ?')) { sc.shots.splice(i, 1); sel = sc.id; changed(true); } } }, 'Supprimer le plan')));
   P.replaceChildren(...out);
 }
 function voiceBox(s) {
@@ -92,24 +95,28 @@ function voiceBox(s) {
   const r = h('button', {}, rec?.id === s.id ? 'Arrêter' : 'Enregistrer ma voix');
   r.onclick = guard(async () => { if (rec) return rec.m.stop(); pause(); let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { throw new Error('Micro inaccessible. Autorisez-le dans le navigateur, ou importez un fichier audio.'); } const m = new MediaRecorder(st), a = []; rec = { m, id: s.id }; m.ondataavailable = (e) => a.push(e.data); m.onstop = () => { st.getTracks().forEach((t) => t.stop()); rec = null; send(new Blob(a)); }; m.start(); r.textContent = 'Arrêter'; });
   const f = h('input', { type: 'file', accept: 'audio/*' }); f.onchange = () => f.files[0] && send(f.files[0]);
-  return h('fieldset', {}, h('legend', {}, 'Voix'), h('p', { className: 'hint' }, mine ? 'Votre enregistrement est utilisé.' : 'Voix de synthèse. Une vraie voix sera plus touchante.'), h('div', { className: 'row' }, r, mine ? h('button', { className: 'quiet', onclick: guard(async () => { if (!confirm('Supprimer votre enregistrement et reprendre la voix de synthèse ?')) return; await api(url, { method: 'DELETE' }); await refresh(); renderPanel(); }) }, 'Supprimer l’enregistrement') : null), field('Ou importer un fichier audio', f));
+  return h('fieldset', {}, h('legend', {}, 'Voix'), h('p', { className: 'hint' }, mine ? 'Votre enregistrement est utilisé.' : 'Voix de synthèse. Une vraie voix sera plus touchante.'), h('div', { className: 'row' }, r, mine ? h('button', { className: 'quiet', onclick: guard(async () => { if (!await ask('Supprimer votre enregistrement et reprendre la voix de synthèse ?')) return; await api(url, { method: 'DELETE' }); await refresh(); renderPanel(); }) }, 'Supprimer l’enregistrement') : null), field('Ou importer un fichier audio', f));
 }
 function scenePanel(P, sc) {
   const cast = (sc.cast ??= {}), looks = Object.keys(meta.cast).filter((k) => meta.cast[k].look);
   P.replaceChildren(h('h2', {}, 'Scène'), field('Décor', select(meta.backgrounds, sc.bg, (v) => put(sc, 'bg', v))), field('Moment', select(['morning', 'day', 'evening', 'night'], sc.time ?? 'day', (v) => put(sc, 'time', v))), field('Ambiance sonore', select(meta.ambiences, sc.ambience, (v) => put(sc, 'ambience', v), 'Aucune')),
     h('fieldset', {}, h('legend', {}, 'Personnages présents'), ...looks.map((k) => { const c = h('input', { type: 'checkbox', checked: !!cast[k] }); c.onchange = () => { if (c.checked) cast[k] = { x: 400 + (Object.keys(cast).length * 270) % 1200, y: 940, look: 0.4 }; else delete cast[k]; changed(true); }; const x = h('input', { type: 'range', min: 100, max: 1820, value: cast[k]?.x ?? 960, disabled: !cast[k] }); x.setAttribute('aria-label', `Position de ${meta.cast[k].name}`); x.oninput = () => { cast[k].x = +x.value; changed(); }; const t = h('button', { disabled: !cast[k], onclick: () => { cast[k].look = -(cast[k].look || 0.6); changed(); } }, 'Tourner'); return h('div', { className: 'who' }, h('label', { className: 'ck' }, c, meta.cast[k].name), x, t); })),
-    h('div', { className: 'row' }, ...mover(ep.scenes, sc), h('button', { onclick: () => { const n = newShot(sc); sc.shots.push(n); sel = n.id; changed(true); } }, 'Ajouter un plan'), h('button', { onclick: () => { const n = { id: uid('plan'), card: 'quote', intro: 'قال رسول الله ﷺ', text: '…', source: '…', dur: 7 }; sc.shots.push(n); sel = n.id; changed(true); } }, 'Ajouter une citation'), h('button', { className: 'quiet', disabled: ep.scenes.length < 2, onclick: () => { if (confirm('Supprimer cette scène et tous ses plans ?')) { ep.scenes.splice(ep.scenes.indexOf(sc), 1); sel = null; changed(true); } } }, 'Supprimer la scène')));
+    h('div', { className: 'row' }, ...mover(ep.scenes, sc), h('button', { onclick: () => { const n = newShot(sc); sc.shots.push(n); sel = n.id; changed(true); } }, 'Ajouter un plan'), h('button', { onclick: () => { const n = { id: uid('plan'), card: 'quote', intro: 'قال رسول الله ﷺ', text: '…', source: '…', dur: 7 }; sc.shots.push(n); sel = n.id; changed(true); } }, 'Ajouter une citation'), h('button', { className: 'quiet', disabled: ep.scenes.length < 2, onclick: async () => { if (await ask('Supprimer cette scène et tous ses plans ?')) { ep.scenes.splice(ep.scenes.indexOf(sc), 1); sel = null; changed(true); } } }, 'Supprimer la scène')));
 }
 $('add-scene').onclick = () => { const id = uid('scene'), sc = { id, bg: 'living', time: 'day', ambience: 'room', cast: { adam: { x: 760, y: 935, look: 0.6 }, father: { x: 1130, y: 935, look: -0.6 } }, shots: [] }; ep.scenes.push(sc); sc.shots.push(newShot(sc)); sel = id; changed(true); };
 
-let poll;
+let poll, made = '16x9';
+function frame() { const [w, h] = FORMATS[$('format').value]; draw = createPainter(canvas, $('format').value); Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); paint(); }
+$('format').onchange = frame;
+$('download').onclick = guard(() => saveFilm(ep.id, made));
 async function watch() {
   clearTimeout(poll); const id = ep.id, j = await api(`/api/episodes/${id}/render`); if (id !== ep.id) return;
-  $('export').disabled = !!j.running; $('progress').hidden = !j.running; $('download').hidden = !!j.running || !['fini', 'ancien'].includes(j.step); $('download').href = `/api/episodes/${id}/film.mp4`;
+  $('export').disabled = !!j.running; $('progress').hidden = !j.running; $('download').hidden = !!j.running || !['fini', 'ancien'].includes(j.step); made = j.format ?? made;
+  if (!j.running && !dirty && prev) $('state').textContent = 'Enregistré';
   if (j.error) show(`L’export a échoué : ${j.error}`);
-  if (j.running) { $('bar').value = j.done / j.total; $('pct').textContent = j.step === 'images' ? `Images : ${Math.floor(100 * j.done / j.total)} %` : j.step === 'montage' ? 'Montage du son' : 'Préparation des voix'; poll = setTimeout(guard(watch), 700); }
+  if (j.running) { $('bar').value = j.done / j.total; $('pct').textContent = j.step === 'images' ? `Images : ${Math.floor(100 * j.done / j.total)} %` : j.step === 'montage' ? 'Montage du son' : 'Préparation des voix'; if (online) $('pct').textContent += '. Gardez cette page ouverte.'; poll = setTimeout(guard(watch), 700); }
 }
-$('export').onclick = guard(async () => { show(); await flush(); await api(`/api/episodes/${ep.id}/render`, { method: 'POST' }); await watch(); });
+$('export').onclick = guard(async () => { show(); await flush(); await api(`/api/episodes/${ep.id}/render`, { method: 'POST', body: JSON.stringify({ format: $('format').value, size: +$('size').value }) }); made = $('format').value; await watch(); });
 
 async function open(id) { if (dirty) await flush(); clearTimeout(poll); ep = await api(`/api/episodes/${id}`); prev = null; sel = null; pos = 0; $('episodes').value = id; history.replaceState(null, '', `#${id}`); renderList(); renderPanel(); watch().catch((e) => show(e.message)); await refresh(); pos = Math.min(3, prev.c.total / 2); paint(); }
 async function episodes() { const l = await api('/api/episodes'); $('episodes').replaceChildren(...l.map((e) => h('option', { value: e.id }, e.title))); return l; }
@@ -119,6 +126,7 @@ $('dlg').onclose = guard(async () => { if ($('dlg').returnValue !== 'ok') return
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
 
 guard(async () => {
+  $('sizes').hidden = !online;
   await Promise.all([['700', 'Cairo'], ['900', 'Cairo'], ['700', 'Amiri']].map(([w, f]) => document.fonts.load(`${w} 40px ${f}`, 'سلام')));
   meta = await api('/api/meta'); const l = await episodes(); if (!l.length) return renderPanel(); const want = location.hash.slice(1); await open(l.some((e) => e.id === want) ? want : l[0].id);
 })();

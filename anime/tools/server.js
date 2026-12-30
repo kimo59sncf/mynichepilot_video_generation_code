@@ -8,6 +8,7 @@ import { load, save, list, loadCast, prepare, soundtrack } from './episode.js';
 import { recordingPath, saveRecording } from './voice.js';
 import { renderEpisode } from './render.js';
 import { BACKGROUNDS } from '../engine/timeline.js';
+import { FORMATS } from '../engine/frame.js';
 import { AMBIENCES, SOUNDS } from './audio.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.srt': 'text/plain; charset=utf-8' };
@@ -33,7 +34,7 @@ export function createStudio() {
   async function route(req, res) {
     const host = req.headers.host ?? '', org = req.headers.origin;
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) || (org && org !== `http://${host}`)) throw fail(403, 'Accès refusé.');
-    const parts = new URL(req.url, 'http://x').pathname.split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { throw fail(400, 'Adresse invalide.'); } }), G = req.method === 'GET';
+    const url = new URL(req.url, 'http://x'), parts = url.pathname.split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { throw fail(400, 'Adresse invalide.'); } }), G = req.method === 'GET';
     const json = (x, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(x)); };
     if (parts[0] !== 'api') {
       if (!G) throw fail(405, 'Méthode refusée.');
@@ -69,18 +70,19 @@ export function createStudio() {
     if (act === 'render') {
       if (G) return json(jobs[id] ?? { step: fs.existsSync(path.join(OUT, `${id}.mp4`)) ? 'ancien' : 'aucun' });
       if (req.method === 'POST') {
-        load(id); if (Object.values(jobs).some((j) => j.running)) throw fail(409, 'Un export est déjà en cours.');
+        load(id); const { format = '16x9' } = parse(await body(req, 1e4)); if (!Object.hasOwn(FORMATS, format)) throw fail(400, 'Format inconnu.');
+        if (Object.values(jobs).some((j) => j.running)) throw fail(409, 'Un export est déjà en cours.');
         const j = (jobs[id] = { running: true, step: 'voix', done: 0, total: 1 });
-        renderEpisode(id, { onProgress: (p) => Object.assign(j, p) }).then(() => { j.running = false; }, (e) => Object.assign(j, { running: false, step: 'erreur', error: e.message }));
+        renderEpisode(id, { format, onProgress: (p) => Object.assign(j, p) }).then(() => { j.running = false; }, (e) => Object.assign(j, { running: false, step: 'erreur', error: e.message }));
         return json({ ok: true }, 202);
       }
     }
-    if ((act === 'film.mp4' || act === 'film.srt') && G) return sendFile(req, res, path.join(OUT, `${id}${path.extname(act)}`), `${id}${path.extname(act)}`);
+    if ((act === 'film.mp4' || act === 'film.srt') && G) { const n = `${id}${url.searchParams.get('format') === '9x16' ? '_9x16' : ''}${path.extname(act)}`; return sendFile(req, res, path.join(OUT, n), n); }
     throw fail(404, 'Adresse inconnue.');
   }
   return http.createServer((req, res) => route(req, res).catch((e) => { if (!e.status) console.error(e); if (res.headersSent) return res.destroy(); res.writeHead(e.status ?? 500, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: e.message })); }));
 }
-function parse(b) { try { return JSON.parse(b.toString('utf8')) ?? {}; } catch { throw fail(400, 'Données illisibles.'); } }
+function parse(b) { try { return JSON.parse(b.toString('utf8') || '{}') ?? {}; } catch { throw fail(400, 'Données illisibles.'); } }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = +(process.env.PORT ?? 4321);

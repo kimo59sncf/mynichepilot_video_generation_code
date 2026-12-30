@@ -6,13 +6,13 @@ import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { BUILD, MODEL, epDir, safeId } from './paths.js';
-import { FPS } from '../engine/timeline.js';
+import { SR, envelope, wavBytes } from '../engine/sound.js';
 import { googleVoice } from './google-voice.js';
 import { edgeVoice } from './edge-voice.js';
 
+export { SR };
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
-export const SR = 44100;
 const VERSION = 2;
 let engine;
 
@@ -28,14 +28,7 @@ function tts() {
   return engine;
 }
 
-export function writeWav(file, x, rate = SR) {
-  const b = Buffer.alloc(44 + x.length * 2);
-  b.write('RIFF', 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
-  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28);
-  b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(x.length * 2, 40);
-  for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * 32767))), 44 + i * 2);
-  fs.writeFileSync(file, b);
-}
+export const writeWav = (file, x, rate = SR) => fs.writeFileSync(file, wavBytes(x, rate));
 export function readWav(file) {
   const b = fs.readFileSync(file);
   let p = 12;
@@ -43,18 +36,6 @@ export function readWav(file) {
   const n = Math.floor((b.length - p - 8) / 2), x = new Float32Array(n);
   for (let i = 0; i < n; i++) x[i] = b.readInt16LE(p + 8 + i * 2) / 32768;
   return x;
-}
-
-// Ouverture de la bouche, une valeur 0..1 par image.
-export function envelope(x) {
-  const hop = SR / FPS, out = [];
-  for (let i = 0; i < x.length; i += hop) {
-    let s = 0; const a = Math.floor(i), e = Math.min(x.length, Math.floor(i + hop));
-    for (let k = a; k < e; k++) s += x[k] * x[k];
-    out.push(Math.sqrt(s / Math.max(1, e - a)));
-  }
-  const ref = [...out].sort((a, b) => a - b)[Math.floor(out.length * 0.92)] || 1;
-  return out.map((v) => +Math.min(1, v < ref * 0.1 ? 0 : (v / ref) ** 0.8).toFixed(2));
 }
 
 const CLEAN = 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse';

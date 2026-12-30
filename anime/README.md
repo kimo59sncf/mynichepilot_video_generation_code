@@ -5,6 +5,8 @@ Dans MyNichePilot : onglet **Dessin animé**, style **Anime familial**. Il faut 
 
 - **Voix Edge** : naturelles et gratuites, mais internet est nécessaire et le service n'est pas officiel.
 - **Voix Kareem** : hors ligne, après `npm run setup`.
+- **Version en ligne** : le même studio, sans serveur (dossier `enligne/`). `node tools/en-ligne.js <bibliothèques>` la prépare dans `out/en-ligne`
+  à partir des paquets npm `@diffusionstudio/piper-wasm`, `onnxruntime-web@1.20.1` et `mediabunny`, décompressés dans `piper-wasm/`, `onnx/` et `mediabunny/`.
 - Pour écrire ou modifier un épisode : `npm run studio`, puis http://localhost:4321.
 
 Fabrique des épisodes animés 2D en arabe, sur votre ordinateur, sans abonnement.

@@ -25,7 +25,7 @@ export async function prepare(id) {
   const c = compile(ep, Object.fromEntries(ids.map((k) => [k, voices[k].dur])));
   const envs = Object.fromEntries(ids.map((k) => [k, voices[k].env]));
   const recorded = ids.filter((k) => voices[k].recorded);
-  return { c, cast, voices, envs, recorded, key: sha([c, envs, fs.readFileSync(path.join(ROOT, 'tools/audio.js'), 'utf8')]) };
+  return { c, cast, voices, envs, recorded, key: sha([c, envs, fs.readFileSync(path.join(ROOT, 'engine/sound.js'), 'utf8')]) };
 }
 export function soundtrack(p) {
   const f = path.join(BUILD, 'mix', `${p.c.id}-${p.key}.wav`);
