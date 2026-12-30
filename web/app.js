@@ -126,10 +126,11 @@ function buildStars() {
 }
 
 /* ------- navigation ------- */
-const SECTIONS = ['dashboard', 'studio', 'outputs', 'system'];
+const SECTIONS = ['dashboard', 'studio', 'tele', 'outputs', 'system'];
 const SECTION_TITLES = {
   dashboard: 'Tableau de bord',
   studio: 'Studio de production',
+  tele: 'Dessin animé',
   outputs: 'Vidéo complète',
   system: 'État du système',
 };
@@ -140,7 +141,7 @@ function switchSection(name) {
   $('#pageTitle').textContent = SECTION_TITLES[name] || name;
   $('#pageSubtitle').textContent = name === 'studio'
     ? 'Lance et supervise la génération en direct'
-    : 'Production vidéo publicitaire 9:16';
+    : name === 'tele' ? 'Thème « Vieille télé », 100 % code' : 'Production vidéo publicitaire 9:16';
 }
 
 function bindNav() {
@@ -261,6 +262,65 @@ function renderVideos() {
   }).join('');
 }
 
+/* ------- thème « Vieille télé » ------- */
+const TELE_STATUTS = { a_valider: 'À valider', valide: 'Validée', refuse: 'Refusée' };
+
+async function loadEpisodes() {
+  try { state.episodes = (await apiFetch('/api/episodes')).episodes || []; } catch (e) { state.episodes = []; }
+  const select = $('#teleEpisode');
+  const keep = select.value;
+  select.innerHTML = state.episodes.map((e) => `<option value="${escapeHtml(e.file)}">${escapeHtml(e.titre)}</option>`).join('');
+  if (state.episodes.some((e) => e.file === keep)) select.value = keep;
+  showEpisode();
+}
+
+function showEpisode() {
+  const e = (state.episodes || []).find((x) => x.file === $('#teleEpisode').value);
+  $('#teleRun').disabled = !e || Boolean(e.erreur) || state.running;
+  $('#teleInfo').textContent = !e ? 'Aucun épisode dans le dossier episodes/.'
+    : e.erreur || `${e.repliques} répliques. ${e.sources.length ? 'Sources : ' + e.sources.join(', ') : 'Aucune citation religieuse.'}`;
+}
+
+async function postTele(path, body) {
+  try {
+    const res = await fetch('/api/tele/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Action impossible.');
+    return true;
+  } catch (e) { toast(e.message, 'error'); return false; }
+}
+
+function renderTele() {
+  const grid = $('#teleGrid');
+  const items = state.videos.filter((v) => v.theme === 'tele');
+  $('#teleState').textContent = state.running ? 'Production en cours' : 'Prêt';
+  grid.innerHTML = items.length ? items.map((v) => `
+    <article class="video-card">
+      <div class="v-head"><div class="v-info">
+        <div class="v-name" dir="auto">${escapeHtml(v.caption_title || v.name)}</div>
+        <div class="v-meta">${/16x9/.test(v.name) ? 'Paysage' : 'Vertical'} · ${fmtSize(v.size)} · ${TELE_STATUTS[v.statut] || ''}</div>
+      </div></div>
+      <video controls preload="metadata" playsinline src="/api/video/${encodeURIComponent(v.name)}?v=${Math.floor(v.mtime)}"></video>
+      ${v.caption ? `<p class="v-caption-text" dir="rtl" style="white-space:pre-line">${escapeHtml(v.caption)}</p>` : ''}
+      <div class="v-actions">
+        <button class="btn btn-gold" data-statut="valide" data-video="${escapeHtml(v.name)}">Valider</button>
+        <button class="btn btn-outline" data-statut="refuse" data-video="${escapeHtml(v.name)}">Refuser</button>
+        <a class="btn btn-outline" href="/api/download/${encodeURIComponent(v.name)}">Télécharger</a>
+      </div>
+    </article>`).join('') : '<div class="empty-state"><p>Aucun épisode produit pour le moment.</p></div>';
+}
+
+function bindTele() {
+  $('#teleEpisode').addEventListener('change', showEpisode);
+  $('#teleRun').addEventListener('click', async () => {
+    if (await postTele('run', { episode: $('#teleEpisode').value, format: $('#teleFormat').value })) toast('Production lancée. Le détail est dans le Studio.', 'success');
+  });
+  $('#teleGrid').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-statut]');
+    if (b && await postTele('statut', { video: b.dataset.video, statut: b.dataset.statut })) { toast('Statut enregistré.', 'success'); loadVideos(); }
+  });
+}
+
 /* ------- rendu : système ------- */
 function renderSystem() {
   const grid = $('#systemGrid');
@@ -337,7 +397,7 @@ const STAGE_MAP = [
   { key: 'voice', re: /Étape 2\.1|Synthèse vocale|Edge-TTS/i, pct: 12, label: 'Voix off neuronale' },
   { key: 'music', re: /Étape 2\.2|musique électro/i, pct: 28, label: 'Musique & SFX procéduraux' },
   { key: 'mix', re: /Étape 2\.3|Mixage/i, pct: 40, label: 'Mixage & ducking' },
-  { key: 'render', re: /Rendu vidéo : sequence_/i, pct: 45, label: 'Rendu & encodage FFmpeg' },
+  { key: 'render', re: /Rendu vidéo : sequence_|Rendu de \d+ images/i, pct: 45, label: 'Rendu & encodage FFmpeg' },
   { key: 'master', re: /Concaténation/i, pct: 96, label: 'Assemblage du master' },
 ];
 
@@ -415,6 +475,8 @@ function handleState(payload) {
   }
   updateControls();
   refreshMeta();
+  renderTele();
+  showEpisode();
 }
 
 function startTimer() {
@@ -663,6 +725,7 @@ async function loadVideos() {
     state.videos = d.videos || [];
   } catch (e) { state.videos = []; }
   renderVideos();
+  renderTele();
   renderStats();
 }
 
@@ -742,10 +805,11 @@ async function boot() {
   buildStars();
   bindNav();
   bindActions();
+  bindTele();
   renderPipeline(null);
   renderPalette();
 
-  await Promise.all([loadConfig(), loadHealth(), loadVideos(), loadStatus()]);
+  await Promise.all([loadConfig(), loadHealth(), loadVideos(), loadStatus(), loadEpisodes()]);
 
   renderStats();
   renderPipeline(state.currentStage);

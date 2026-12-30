@@ -30,3 +30,7 @@ Thumbs.db
 # --- Logs & temporaires ---
 *.log
 *.tmp
+
+# --- Modèles de voix (lourds, à télécharger) ---
+voices/*.onnx
+voices/*.onnx.json

@@ -13,3 +13,10 @@ numpy>=1.24.0
 
 # Traitement du signal audio (synthèse musicale, SFX et I/O WAV)
 scipy>=1.11.0
+
+
+# Thème « Vieille télé » : voix arabe locale et écriture arabe sous Windows
+piper-tts>=1.3.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.6.0
+fonttools>=4.40.0

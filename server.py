@@ -43,6 +43,8 @@ FONTS_DIR = os.path.join(BASE_DIR, "fonts")
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 WORK_DIR = os.path.join(BASE_DIR, ".work")
 GEN_SCRIPT = os.path.join(BASE_DIR, "generate_video_mynichepilot.py")
+TELE_SCRIPT = os.path.join(BASE_DIR, "theme_tele.py")
+EPISODES_DIR = os.path.join(BASE_DIR, "episodes")
 
 PY_MAJOR, PY_MINOR = sys.version_info[:2]
 PY_VERSION = f"{PY_MAJOR}.{PY_MINOR}.{sys.version_info.micro}"
@@ -267,7 +269,7 @@ class PipelineManager:
         else:
             self.log("⚠ FFmpeg introuvable : l'encodage vidéo échouera.")
 
-        shown = [os.path.basename(sys.executable), os.path.basename(GEN_SCRIPT)] + cmd[2:]
+        shown = [os.path.basename(sys.executable), os.path.basename(cmd[1])] + cmd[2:]
         self.log("$ " + subprocess.list2cmdline(shown))
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         try:
@@ -338,8 +340,34 @@ def resolve_content_provider(variation):
     return variation, None, "SaaS indisponible et LLM non configuré. Démarre le service SaaS ou configure le LLM."
 
 
+def list_episodes():
+    """Épisodes du thème « Vieille télé », avec leur éventuel problème de validation."""
+    import theme_tele
+    items = []
+    for fn in sorted(os.listdir(EPISODES_DIR)) if os.path.isdir(EPISODES_DIR) else []:
+        if not fn.endswith(".json"):
+            continue
+        item = {"file": fn, "titre": fn, "repliques": 0, "sources": [], "erreur": None}
+        try:
+            with open(os.path.join(EPISODES_DIR, fn), encoding="utf-8") as fh:
+                ep = theme_tele.validate(json.load(fh))
+            item.update(titre=ep["titre"], repliques=len(ep["repliques"]),
+                        sources=list(dict.fromkeys(r["source"] for r in ep["repliques"] if r.get("source"))))
+        except Exception as exc:
+            item["erreur"] = str(exc)
+        items.append(item)
+    return items
+
+
+def tele_sheet_path(video):
+    return os.path.join(OUTPUT_DIR, video[:-4] + ".json")
+
+
 def build_command(task):
     """Construit la ligne de commande du générateur à partir des options du dashboard."""
+    if task.get("theme") == "tele":
+        return [sys.executable, TELE_SCRIPT, "--episode", os.path.join(EPISODES_DIR, task["episode"]),
+                "--format", task["format"], "--output-dir", OUTPUT_DIR]
     cmd = [
         sys.executable, GEN_SCRIPT,
         "--output-dir", task.get("output_dir") or OUTPUT_DIR,
@@ -404,11 +432,21 @@ def list_videos():
         if fn.lower().endswith(".mp4") and os.path.isfile(os.path.join(OUTPUT_DIR, fn)):
             st = os.stat(os.path.join(OUTPUT_DIR, fn))
             cap = _captions_mod.get_caption_info(fn) if _captions_mod else None
+            sheet = None
+            if fn.endswith(".part.mp4"):
+                continue
+            if fn.startswith("tele_") and os.path.isfile(tele_sheet_path(fn)):
+                with open(tele_sheet_path(fn), encoding="utf-8") as fh:
+                    sheet = json.load(fh)
+                cap = {"title": sheet["titre"], "caption": "\n".join([sheet["titre"], sheet["description"], *sheet["sources"]]),
+                       "hashtags": sheet["hashtags"], "hashtags_str": " ".join(sheet["hashtags"])}
             items.append({
                 "name": fn,
                 "size": st.st_size,
                 "mtime": st.st_mtime,
                 "is_master": fn.startswith("MyNichePilot_Publicite"),
+                "theme": "tele" if fn.startswith("tele_") else None,
+                "statut": sheet.get("statut") if sheet else None,
                 "sequence_id": inff_sequence_id(fn),
                 "caption_title": cap["title"] if cap else None,
                 "caption": cap["caption"] if cap else None,
@@ -610,6 +648,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         if route == "videos":
             self._json({"videos": list_videos()})
             return
+        if route == "episodes":
+            self._json({"episodes": list_episodes()})
+            return
         if route == "events":
             self._serve_events()
             return
@@ -659,6 +700,37 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         if path in ("/api/content/topics", "/api/content/calendar"):
             self._handle_content_request(path.rsplit("/", 1)[-1])
+            return
+
+        if path == "/api/tele/run":
+            body = self._read_json_body()
+            known = {e["file"]: e for e in list_episodes()}
+            ep = known.get(str(body.get("episode") or ""))
+            fmt = str(body.get("format") or "9x16")
+            if ep is None or fmt not in ("9x16", "16x9", "tous"):
+                self._json({"ok": False, "error": "Épisode ou format inconnu."}, 400)
+                return
+            if ep["erreur"]:
+                self._json({"ok": False, "error": ep["erreur"]}, 400)
+                return
+            if not manager.start({"theme": "tele", "episode": ep["file"], "format": fmt}):
+                self._json({"ok": False, "error": "Un pipeline est déjà en cours", "status": "running"}, 409)
+                return
+            self._json({"ok": True, "status": "running"})
+            return
+
+        if path == "/api/tele/statut":
+            body = self._read_json_body()
+            name, statut = sanitize_path_component(str(body.get("video") or "")), body.get("statut")
+            if not name or not name.startswith("tele_") or not os.path.isfile(tele_sheet_path(name)) or statut not in ("a_valider", "valide", "refuse"):
+                self._json({"ok": False, "error": "Vidéo ou statut inconnu."}, 400)
+                return
+            with open(tele_sheet_path(name), encoding="utf-8") as fh:
+                sheet = json.load(fh)
+            sheet["statut"] = statut
+            with open(tele_sheet_path(name), "w", encoding="utf-8") as fh:
+                json.dump(sheet, fh, ensure_ascii=False, indent=2)
+            self._json({"ok": True, "statut": statut})
             return
 
         if path == "/api/run":
