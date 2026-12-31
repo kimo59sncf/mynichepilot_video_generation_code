@@ -36,3 +36,9 @@ Sans la page : `npm run render -- pilote` (ajoutez `--sans-sous-titres` si besoi
 - Faire relire les citations religieuses par une personne compétente. Le studio exige une source, il ne vérifie pas l'exactitude.
 - Vérifier les droits de la voix de synthèse « kareem » : sa fiche renvoie à https://github.com/AliMokhammad/arabicttstrain/ sans nommer de licence.
 - Polices Cairo et Amiri : licence libre OFL. Bruitages et fredonnements : créés par le studio, sans instrument.
+
+## Créer avec l'IA (version en ligne)
+
+On colle une idée, un hadith ou un script : `engine/ia.js` demande à Claude les répliques, les décors et les objets sous forme de données,
+les nettoie, puis `engine/scene.js` les dessine. Décors, objets et personnages prêts : `engine/bibliotheque.js`. Gestes : `engine/personnage.js`.
+Une citation doit figurer mot pour mot dans le texte collé et reste bloquée tant qu'une personne ne l'a pas vérifiée.

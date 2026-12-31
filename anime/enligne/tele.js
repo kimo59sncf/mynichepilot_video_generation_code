@@ -1,4 +1,7 @@
 // Studio « Vieille télé » en ligne.
+import { DECORS, OBJETS, PERSONNAGES } from './engine/bibliotheque.js';
+import { GESTES } from './engine/personnage.js';
+import { ecrire, redessiner, chercher, iaPrete } from './engine/ia.js';
 import { ACTIONS, FORMATS, FPS, LIGHTS, PLANTS, ZOOMS, createTele, strip, timeline, validate } from './engine/tele.js';
 import { SR, wavBytes } from './engine/sound.js';
 import { hash, lineKey } from './cle.js';
@@ -48,7 +51,7 @@ async function refresh() {
 // ---- aperçu
 const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 function paint() { if (!prev) return; draw(ctx, prev.tl, prev.total, pos); $('seek').value = pos; $('time').textContent = `${clock(pos)} / ${clock(prev.total)}`; }
-function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); draw = createTele(canvas, f); paint(); }
+function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); draw = createTele(canvas, f, ep); paint(); }
 function loop() { if (!playing) return; pos = Math.min(audio.currentTime, prev.total - .05); paint(); requestAnimationFrame(loop); }
 function pause() { playing = false; audio.pause(); $('play').textContent = 'Lire'; }
 $('play').onclick = guard(async () => { if (playing) return pause(); if (!prev) return; if (pos > prev.total - .2) pos = 0; audio.currentTime = pos; await audio.play(); playing = true; $('play').textContent = 'Pause'; loop(); });
@@ -57,17 +60,17 @@ audio.onended = pause; $('seek').oninput = () => { pos = +$('seek').value; if (p
 // ---- liste et réglages
 function choose(i) { sel = i; const r = prev?.tl[i]; if (r) { pause(); pos = (r.t0 + r.t1) / 2; paint(); } list(); panel(); if (matchMedia('(max-width:1000px)').matches) $('panel').scrollIntoView({ block: 'start' }); }
 const cited = (r) => ['hadith', 'ayah'].includes(r.type);
-function list() { $('list').replaceChildren(...ep.repliques.map((r, i) => { const b = h('button', { className: `shot${cited(r) ? ' cite' : ''}${cited(r) && !(r.source && r.verifie) ? ' bad' : ''}`, dir: 'rtl', onclick: () => choose(i) }, r.texte || strip(r.voix) || '…', h('i', { dir: 'ltr' }, [cited(r) ? FR[r.type] : null, ...(r.actions ?? []).map((a) => FR[a])].filter(Boolean).join(', ') || 'Récit')); b.setAttribute('aria-current', sel === i); return b; })); }
+function list() { $('list').replaceChildren(...ep.repliques.map((r, i) => { const b = h('button', { className: `shot${cited(r) ? ' cite' : ''}${cited(r) && !(r.source && r.verifie) ? ' bad' : ''}`, dir: 'rtl', onclick: () => choose(i) }, r.texte || strip(r.voix) || '…', h('i', { dir: 'ltr' }, [cited(r) ? FR[r.type] : null, ...(decorOf(i) === 'jardin' ? (r.actions ?? []).map((a) => FR[a]) : [nomDecor(decorOf(i))])].filter(Boolean).join(', ') || 'Récit')); b.setAttribute('aria-current', sel === i); return b; })); }
 const area = (o, k, label, rows = 3) => { const e = h('textarea', { rows, dir: 'rtl', lang: 'ar', value: o[k] ?? '' }); e.oninput = () => put(o, k, e.value); return field(label, e); };
 function panel() {
   const P = $('panel'), r = ep.repliques[sel];
-  if (!r) return P.replaceChildren(h('h2', {}, 'Titre et description'), area(ep, 'titre', 'Titre', 2), area(ep, 'description', 'Description pour la publication'), h('p', { className: 'hint' }, 'Le scénario peut aussi être produit par MyNichePilot : déposez le fichier dans son dossier « episodes ».'), h('button', { onclick: guard(() => save(`${ep.id}.json`, JSON.stringify(ep, null, 2))) }, 'Télécharger le scénario'));
+  if (!r) return P.replaceChildren(h('h2', {}, 'Titre et description'), area(ep, 'titre', 'Titre', 2), area(ep, 'description', 'Description pour la publication'), h('p', { className: 'hint' }, 'Les épisodes au jardin peuvent aussi être produits par MyNichePilot : déposez le fichier dans son dossier « episodes ». Les autres décors n’existent qu’ici.'), h('button', { onclick: guard(() => save(`${ep.id}.json`, JSON.stringify(ep, null, 2))) }, 'Télécharger le scénario'));
   const L = ep.repliques, move = (d) => () => { L.splice(sel, 1); sel += d; L.splice(sel, 0, r); changed(true); }, acts = r.actions ?? [];
   const setAct = (i) => (v) => { const a = [...acts]; if (v) a[i] = v; else a.splice(i, 1); put(r, 'actions', a.filter(Boolean).length ? a.filter(Boolean) : undefined, true); };
   const voix = area(r, 'voix', 'Texte de la réplique'), ta = voix.querySelector('textarea'); const redo = () => { delete r.verifie; const c = P.querySelector('#verif input'); if (c) c.checked = false; };
   ta.oninput = () => { if (!cited(r)) delete r.texte; redo(); put(r, 'voix', ta.value); if (!r.voix) r.voix = ''; };
   const out = [h('h2', {}, `Réplique ${sel + 1}`), field('Type', select(['recit', 'hadith', 'ayah'], r.type ?? 'recit', (v) => { if (v === 'recit') { delete r.source; delete r.verifie; } put(r, 'type', v === 'recit' ? undefined : v, true); })), voix, h('p', { className: 'hint' }, 'Ajoutez les voyelles (تشكيل) pour une meilleure lecture. Elles sont retirées du texte affiché.')];
-  if (cited(r)) { const c = box('Texte et source vérifiés', r.verifie, (v) => put(r, 'verifie', v)); c.id = 'verif'; const both = [area(r, 'texte', 'Texte affiché, avec les guillemets «»', 3), area(r, 'source', 'Source exacte (recueil et numéro)', 2)]; for (const b of both) { const e = b.querySelector('textarea'), f = e.oninput; e.oninput = () => { redo(); f(); }; } out.push(...both, c, h('p', { className: 'hint' }, 'Sans source vérifiée, la vidéo ne peut pas être fabriquée. Cette citation sera lue par la voix choisie ci-dessous.')); }
+  if (cited(r)) { const c = box('Texte et source vérifiés', r.verifie, (v) => put(r, 'verifie', v)); c.id = 'verif'; const both = [area(r, 'texte', 'Texte affiché, avec les guillemets «»', 3), area(r, 'source', 'Source exacte (recueil et numéro)', 2)]; for (const b of both) { const e = b.querySelector('textarea'), f = e.oninput; e.oninput = () => { delete r.horsTexte; redo(); f(); }; } if (r.horsTexte) out.push(h('p', { role: 'alert' }, 'Attention : ce passage ne figure pas mot pour mot dans le texte que vous avez collé.')); out.push(...both, trouver(r), c, h('p', { className: 'hint' }, 'Sans source vérifiée, la vidéo ne peut pas être fabriquée. Cette citation sera lue par la voix choisie ci-dessous.')); }
   const mine = prev?.id === ep.id && prev.mine.has(r.id);
   const send = guard(async (blob) => { status('Nettoyage de l’enregistrement…'); const b = base(); await flush(); await saveRec(b, r.id, blob); await refresh(); panel(); });
   const m = h('button', {}, rec ? 'Arrêter' : 'Enregistrer ma voix'); m.onclick = guard(async () => { if (rec) return rec.stop(); pause(); let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { throw new Error('Micro inaccessible. Autorisez-le, ouvrez la page dans Safari ou Chrome, ou importez un fichier audio.'); } const a = []; rec = new MediaRecorder(st); rec.ondataavailable = (e) => a.push(e.data); rec.onstop = () => { st.getTracks().forEach((t) => t.stop()); rec = null; m.textContent = 'Enregistrer ma voix'; send(new Blob(a)); }; rec.start(); m.textContent = 'Arrêter'; });
@@ -75,10 +78,50 @@ function panel() {
   out.push(h('fieldset', {}, h('legend', {}, 'Voix'), h('p', { className: 'hint' }, mine ? 'Votre enregistrement est utilisé.' : 'Voix de synthèse.'), h('div', { className: 'row' }, m, mine ? h('button', { className: 'quiet', onclick: guard(async () => { if (!await ask('Supprimer votre enregistrement ?')) return; const b = base(), all = await recordings(b), old = all[r.id]; await dbCall((db) => db.doc(`${b}/voix/${r.id}`).delete()); delete all[r.id]; clearRec(b, r.id, old).catch(() => {}); await refresh(); panel(); }) }, 'Supprimer') : null), field('Ou importer un fichier audio', file)));
   const jour = h('input', { type: 'number', min: 0, max: 9999, value: r.jour ?? '' }); jour.oninput = () => put(r, 'jour', jour.value === '' ? undefined : +jour.value); const same = 'Comme avant';
   const et = h('input', { dir: 'rtl', lang: 'ar', value: r.etiquette ?? '', placeholder: 'بعد سنين' }); et.oninput = () => put(r, 'etiquette', et.value);
-  out.push(h('fieldset', {}, h('legend', {}, 'Image'), h('div', { className: 'deux' }, field('Geste', select(ACTIONS, acts[0], setAct(0), 'Au repos')), field('Puis', select(ACTIONS, acts[1], setAct(1), 'Rien')), field('Lumière', select([...Object.keys(LIGHTS), 'jours'], r.lumiere, (v) => put(r, 'lumiere', v), same)), field('Plante', select(Object.keys(PLANTS), r.plante, (v) => put(r, 'plante', v), same)), field('Cadrage', select(Object.keys(ZOOMS), r.cadre, (v) => put(r, 'cadre', v), same)), field('Compteur de jours', jour)), field('Étiquette en haut', et), box('Des oiseaux arrivent', r.oiseaux, (v) => put(r, 'oiseaux', v))));
+  const ici = decorOf(sel), sceneBox = scene(r, ici);
+  out.push(ici !== 'jardin' ? sceneBox : h('fieldset', {}, h('legend', {}, 'Image'), sceneBox, h('div', { className: 'deux' }, field('Geste', select(ACTIONS, acts[0], setAct(0), 'Au repos')), field('Puis', select(ACTIONS, acts[1], setAct(1), 'Rien')), field('Lumière', select([...Object.keys(LIGHTS), 'jours'], r.lumiere, (v) => put(r, 'lumiere', v), same)), field('Plante', select(Object.keys(PLANTS), r.plante, (v) => put(r, 'plante', v), same)), field('Cadrage', select(Object.keys(ZOOMS), r.cadre, (v) => put(r, 'cadre', v), same)), field('Compteur de jours', jour)), field('Étiquette en haut', et), box('Des oiseaux arrivent', r.oiseaux, (v) => put(r, 'oiseaux', v))));
   out.push(h('div', { className: 'row' }, h('button', { disabled: sel === 0, onclick: move(-1) }, 'Monter'), h('button', { disabled: sel === L.length - 1, onclick: move(1) }, 'Descendre'), h('button', { onclick: () => add(sel + 1) }, 'Ajouter après'), h('button', { className: 'quiet', disabled: L.length < 2, onclick: async () => { if (await ask('Supprimer cette réplique ?')) { L.splice(L.indexOf(r), 1); sel = Math.min(sel, L.length - 1); changed(true); } } }, 'Supprimer')));
   P.replaceChildren(...out);
 }
+// ---- image d'une réplique dans un décor libre
+const GFR = { debout: 'Debout', marche: 'Arrive en marchant', court: 'Arrive en courant', parle: 'Parle', ecoute: 'Écoute', salue: 'Salue', montre: 'Montre du doigt', donne: 'Donne', porte: 'Porte', lit: 'Lit', mange: 'Mange', assis: 'Assis par terre', chaise: 'Assis sur une chaise', reflechit: 'Réfléchit', regard_baisse: 'Baisse le regard', triste: 'Triste', pleure: 'Pleure', console: 'Console', aide: 'Aide', ramasse: 'Ramasse', content: 'Content', prie: 'Prie debout', ruku: 'S’incline', sujud: 'Se prosterne', doua: 'Fait une invocation', dort: 'Dort' };
+const last = (i, k) => { for (; i >= 0; i--) if (ep.repliques[i][k] !== undefined) return ep.repliques[i][k]; };
+const decorOf = (i) => last(i, 'decor') ?? 'jardin', noms = (own, lib) => ({ ...Object.fromEntries(Object.entries(lib).map(([k, v]) => [k, v.nom ?? k])), ...Object.fromEntries(Object.entries(own ?? {}).map(([k, v]) => [k, v.nom ?? k])) });
+const nomDecor = (id) => id === 'jardin' ? 'Jardin' : noms(ep.decors, DECORS)[id] ?? id;
+const choix = (o, val, on, none) => { const s = h('select', {}, ...(none ? [h('option', { value: '' }, none)] : []), ...Object.entries(o).map(([k, v]) => h('option', { value: k }, v))); s.value = val ?? ''; s.onchange = () => on(s.value || undefined); return s; };
+function scene(r, ici) {
+  const own = (k) => { r[k] ??= structuredClone(last(sel, k) ?? []); return r[k]; }, act = last(sel, 'acteurs') ?? [], obj = last(sel, 'objets') ?? [], who = noms(ep.personnages, PERSONNAGES), things = noms(null, OBJETS); for (const [k] of Object.entries(ep.objets ?? {})) things[k] = k.replaceAll('_', ' ');
+  const D = field('Décor', choix({ jardin: 'Jardin', ...noms(ep.decors, DECORS) }, ici, (v) => { const old = last(sel, 'acteurs'); r.decor = v; if (v !== 'jardin' && !old?.length) r.acteurs = [{ qui: 'homme', x: 0, action: 'debout', vers: 'droite' }]; changed(true); }));
+  const t = h('textarea', { rows: 2, placeholder: 'Ex. : la nuit, dans un bus, le garçon laisse sa place à un vieil homme' }), go = h('button', {}, 'Redessiner avec l’IA');
+  go.onclick = guard(async () => { if (!t.value.trim()) return t.focus(); go.disabled = true; go.textContent = 'Claude dessine…'; const cible = ep, id = r.id; try { const x = await redessiner(cible, cible.repliques.indexOf(r), t.value); if (ep !== cible || !cible.repliques.some((q) => q.id === id)) return; const suite = ep.repliques[ep.repliques.indexOf(r) + 1]; if (suite) for (const k of ['decor', 'acteurs', 'objets', 'lumiere', 'cadre']) { const v = last(ep.repliques.indexOf(r), k); suite[k] ??= structuredClone(v ?? { decor: 'jardin', acteurs: [], objets: [], lumiere: 'matin', cadre: 'large' }[k]); }
+    for (const k of ['decors', 'objets', 'personnages']) ep[k] = { ...ep[k], ...x[k] }; for (const k of ['decor', 'acteurs', 'objets', 'lumiere', 'cadre']) if (x.replique[k] !== undefined) r[k] = x.replique[k]; frame(); changed(true); await flush(); await refresh(); } finally { go.disabled = false; go.textContent = 'Redessiner avec l’IA'; } });
+  const ia = [field('Décrivez l’image voulue', t), go];
+  if (ici === 'jardin') return h('div', {}, D, ...ia);
+  const num = (o, k, label, a, b, step = 10) => { const e = h('input', { type: 'range', min: a, max: b, step, value: o[k] ?? 0 }); e.oninput = () => { o[k] = +e.value; changed(); }; return field(label, e); };
+  const A = act.map((_, i) => { const c = () => own('acteurs')[i], v = act[i]; const x = h('input', { type: 'range', min: -260, max: 260, step: 10, value: v.x }); x.oninput = () => { c().x = +x.value; changed(); };
+    return h('div', { className: 'carte' }, h('div', { className: 'deux' }, field('Personnage', choix(who, v.qui, (q) => { c().qui = q; changed(); })), field('Geste', choix(GFR, v.action, (q) => { c().action = q; changed(); })), field('Tourné vers', choix({ droite: 'La droite', gauche: 'La gauche' }, v.vers ?? 'droite', (q) => { c().vers = q; changed(); })), field('Tient', choix(things, v.tient, (q) => { if (q) c().tient = q; else delete c().tient; changed(); }, 'Rien'))), field('Position', x), h('button', { className: 'quiet', onclick: () => { own('acteurs').splice(i, 1); changed(true); } }, 'Retirer')); });
+  const B = obj.map((v, i) => { const c = () => own('objets')[i], x = h('input', { type: 'range', min: -300, max: 300, step: 10, value: v.x }); x.oninput = () => { c().x = +x.value; changed(); }; return h('div', { className: 'carte' }, field('Objet', choix(things, v.quoi, (q) => { c().quoi = q; changed(); })), field('Position', x), h('button', { className: 'quiet', onclick: () => { own('objets').splice(i, 1); changed(true); } }, 'Retirer')); });
+  return h('fieldset', {}, h('legend', {}, 'Image'), ...ia, D, h('div', { className: 'deux' }, field('Lumière', select([...Object.keys(LIGHTS), 'jours'], r.lumiere, (v) => put(r, 'lumiere', v), 'Comme avant')), field('Cadrage', choix({ large: 'Large', proche: 'Rapproché' }, r.cadre, (v) => put(r, 'cadre', v), 'Comme avant'))), ...A, h('button', { disabled: act.length > 3, onclick: () => { own('acteurs').push({ qui: Object.keys(who).find((k) => !act.some((a) => a.qui === k)), x: 120, action: 'debout', vers: 'gauche' }); changed(true); } }, 'Ajouter un personnage'), ...B, h('button', { disabled: obj.length > 7, onclick: () => { own('objets').push({ quoi: 'ballon', x: 0, y: 0 }); changed(true); } }, 'Ajouter un objet'));
+}
+function trouver(r) {
+  const box = h('p', { className: 'hint' }), b = h('button', {}, 'Chercher la source');
+  b.onclick = guard(async () => { if (!(r.texte || r.voix)?.trim()) return; b.disabled = true; box.textContent = 'Recherche en cours…'; try { const f = await chercher(r.texte || r.voix, r.type); box.replaceChildren(); for (const x of f) { box.append(h('span', { dir: 'auto' }, `${x.source} : ${x.texte} `)); if (/^https:\/\//.test(x.url)) box.append(h('a', { href: x.url, target: '_blank', rel: 'noopener' }, 'Ouvrir la page')); box.append(h('br')); } box.append(f.length ? 'Comparez le texte sur la page, recopiez la source, puis cochez la case.' : 'Aucune source sûre trouvée. N’utilisez pas ce texte sans avis compétent.'); } catch (e) { box.textContent = ''; throw e; } finally { b.disabled = false; } });
+  return h('div', {}, b, box);
+}
+
+// ---- créer un épisode à partir d'un texte collé
+let stop;
+$('ia').onclick = () => { $('iaerr').textContent = ''; $('iadlg').showModal(); };
+$('iaannuler').onclick = () => { if (stop) stop.abort(); else $('iadlg').close(); };
+$('iadlg').oncancel = (e) => { if (stop) { e.preventDefault(); stop.abort(); } };
+$('iaform').onsubmit = async (ev) => {
+  ev.preventDefault(); if (stop) return; const texte = $('iatexte').value.trim(); if (!texte) return $('iatexte').focus(); stop = new AbortController(); $('iago').disabled = true; $('iaerr').textContent = ''; const t0 = Date.now(); let note = 'Claude réfléchit'; const tick = setInterval(() => { $('iaetat').textContent = `${note}… ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
+  try {
+    const e = await ecrire({ genre: $('iagenre').value, texte, image: $('iaimage').value.trim(), minutes: +$('iaduree').value, signal: stop.signal, suivi: (m) => { note = m; } }), id = `ep-${Date.now().toString(36)}`; e.id = id;
+    if (dirty) await flush(); await dbCall((db) => db.doc(`tele/${id}`).set(e)); await episodes(); $('iadlg').close(); $('iatexte').value = $('iaimage').value = ''; await open(id); if (e.repliques.some((r) => cited(r))) show('Cet épisode contient une citation. Avant de fabriquer la vidéo, ouvrez chaque réplique citée, vérifiez le texte et la source, puis cochez la case.');
+  } catch (x) { if (x.code !== 'cancelled') $('iaerr').textContent = x.message; } finally { clearInterval(tick); $('iaetat').textContent = ''; stop = null; $('iago').disabled = false; }
+};
+iaPrete().then((ok) => { $('ia').hidden = !ok; });
 function add(i) { ep.repliques.splice(i, 0, { id: newId(), voix: '' }); sel = i; changed(true); $('panel').querySelector('textarea')?.focus(); }
 $('add').onclick = () => add(ep.repliques.length); $('reglages').onclick = () => { sel = -1; list(); panel(); if (matchMedia('(max-width:1000px)').matches) $('panel').scrollIntoView(); };
 
@@ -87,7 +130,7 @@ $('export').onclick = guard(async () => {
   if (making) return; show(); const bad = validate(ep); if (bad.length) throw new Error(bad.join('\n'));
   making = true; $('export').disabled = true; $('download').hidden = true; const j = { step: 'voix', done: 0, total: 1 }, t = setInterval(() => { $('progress').hidden = false; $('bar').value = j.done / j.total; $('pct').textContent = `${j.step === 'images' ? `Images : ${Math.floor(100 * j.done / j.total)} %` : j.step === 'montage' ? 'Montage' : 'Préparation'}. Gardez cette page ouverte.`; }, 300);
   try {
-    await flush(); await refresh(); if (prev.warning) throw new Error(prev.warning); const p = prev, id = ep.id, f = $('format').value, [w, h] = FORMATS[f], d = createTele(canvas, f);
+    await flush(); await refresh(); if (prev.warning) throw new Error(prev.warning); const p = prev, id = ep.id, f = $('format').value, [w, h] = FORMATS[f], d = createTele(canvas, f, structuredClone(ep));
     const blob = await encode({ w: w * 1.5, h: h * 1.5, fps: FPS, total: Math.floor(p.total * FPS), sound: p.x, bitrate: 6e6, j, paint: (c, i) => d(c, p.tl, p.total, i / FPS) });
     if (ep.id === id && prev === p) { film = { name: `tele_${id}_${f}.mp4`, blob }; $('download').hidden = false; }
     status('Vidéo prête');
@@ -95,9 +138,9 @@ $('export').onclick = guard(async () => {
 });
 $('download').onclick = guard(() => save(film.name, film.blob));
 
-async function open(id) { if (dirty) await flush(); pause(); show(); const e = await read(id); seq++; ep = { ...e, id }; film = null; $('download').hidden = true; sel = 0; pos = 0; $('episodes').value = id; list(); panel(); await refresh(); pos = Math.min(3, prev.total / 2); paint(); }
+async function open(id) { if (dirty) await flush(); pause(); show(); const e = await read(id); seq++; ep = { ...e, id }; frame(); film = null; $('download').hidden = true; sel = 0; pos = 0; $('episodes').value = id; list(); panel(); await refresh(); pos = Math.min(3, prev.total / 2); paint(); }
 async function episodes() { const q = await dbCall((db) => db.collection('tele').get()), l = q.docs.map((d) => ({ id: d.id, t: d.data().titre })); if (!l.some((e) => e.id === DEMO)) l.unshift({ id: DEMO, t: 'الغرس صدقة' }); $('episodes').replaceChildren(...l.map((e) => h('option', { value: e.id }, e.t || 'Sans titre'))); return l; }
 $('episodes').onchange = guard(async () => { try { await open($('episodes').value); } catch (e) { $('episodes').value = ep.id; throw e; } });
 $('new').onclick = () => { $('title').value = ''; $('dlg').returnValue = ''; $('dlg').showModal(); };
 $('dlg').onclose = guard(async () => { if ($('dlg').returnValue !== 'ok' || !$('title').value.trim()) return; const id = `ep-${Date.now().toString(36)}`; await dbCall((db) => db.doc(`tele/${id}`).set({ id, titre: $('title').value.trim(), description: '', hashtags: [], repliques: [{ id: 'r1', voix: 'السَّلَامُ عَلَيْكُمْ.', lumiere: 'matin', actions: ['marche'] }] })); await episodes(); await open(id); });
-guard(async () => { await document.fonts.load('800 40px "Cairo Tele"', 'سلام'); frame(); const l = await episodes(); await open(l[0].id); })();
+guard(async () => { await document.fonts.load('800 40px "Cairo Tele"', 'سلام'); const l = await episodes(); await open(l[0].id); })();

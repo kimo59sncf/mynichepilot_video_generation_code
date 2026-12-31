@@ -1,5 +1,5 @@
 // Style « Vieille télé » pour le navigateur : reprise fidèle de theme_tele.py (même format d'épisode, mêmes décors).
-import { SR } from './sound.js';
+import { SR } from './sound.js'; import { Pen, clamp, css, mix, sg } from './pinceau.js'; import { drawScene } from './scene.js';
 export const FPS = 30, FORMATS = { '9x16': [720, 1280], '16x9': [1280, 720] };
 const GY = 545, SX = 850, FOOT = 587, PI = Math.PI;
 export const LIGHTS = { matin: [[92, 110, 160], [226, 160, 110], .85], jour: [[60, 128, 176], [150, 190, 190], 1], soir: [[70, 60, 110], [206, 120, 84], .72], nuit: [[10, 16, 40], [30, 40, 78], .42] };
@@ -16,21 +16,10 @@ export function timeline(ep, dur) {
   let t = 1, prev = { lumiere: 'matin', plante: 'rien', cadre: 'large', actions: ['marche'] }; const out = [];
   ep.repliques.forEach((r, i) => {
     const d = dur[i] ?? Math.max(1.5, strip(r.voix).length / 11), cur = { ...prev, actions: ['repos'], oiseaux: false };
-    for (const k of ['lumiere', 'plante', 'cadre', 'actions', 'oiseaux', 'jour']) if (r[k] !== undefined) cur[k] = r[k];
+    for (const k of ['lumiere', 'plante', 'cadre', 'actions', 'oiseaux', 'jour', 'decor', 'acteurs', 'objets']) if (r[k] !== undefined) cur[k] = r[k];
     out.push({ ...cur, t0: t, t1: t + d, type: r.type ?? 'recit', etiquette: r.etiquette, source: r.source, texte: r.texte || strip(r.voix) }); t += d + (r.pause ?? .55); prev = cur;
   });
   return { tl: out, total: t + 1.4 };
-}
-const mix = (a, b, u) => a.map((p, i) => Math.trunc(p + (b[i] - p) * u)), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sg = (t, a, b) => { const u = clamp((t - a) / Math.max(1e-6, b - a)); return u * u * (3 - 2 * u); }, css = (c) => `rgb(${c})`;
-
-class Pen {
-  constructor(c, w, h, cx, cy, z) { this.c = c; this.z = z; this.ox = w / 2 - cx * z; this.oy = h / 2 - cy * z; }
-  p(x, y) { return [x * this.z + this.ox, y * this.z + this.oy]; }
-  oval(x, y, rx, ry, col) { if (rx <= 0) return; const [a, b] = this.p(x, y), c = this.c; c.fillStyle = css(col); c.beginPath(); c.ellipse(a, b, rx * this.z, ry * this.z, 0, 0, 7); c.fill(); }
-  circle(x, y, r, col) { this.oval(x, y, r, r, col); }
-  rect(x, y, w, h, col, r = 0) { const c = this.c, z = this.z, R = Math.min(r, w / 2, h / 2) * z, [a, b] = this.p(x, y), [d, e] = this.p(x + w, y + h); c.fillStyle = css(col); c.beginPath(); c.moveTo(a + R, b); c.arcTo(d, b, d, e, R); c.arcTo(d, e, a, e, R); c.arcTo(a, e, a, b, R); c.arcTo(a, b, d, b, R); c.fill(); }
-  poly(pts, col) { const c = this.c; c.fillStyle = css(col); c.beginPath(); pts.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](...this.p(...q))); c.fill(); }
-  limb(pts, w, col) { const c = this.c; c.strokeStyle = css(col); c.lineWidth = Math.max(.5, w * this.z); c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](...this.p(...q))); c.stroke(); }
 }
 function state(tl, t) {
   let i = 0; tl.forEach((r, k) => { if (t >= r.t0 - .35) i = k; }); const r = tl[i], q = tl[Math.max(0, i - 1)], start = r.t0 - .35, u = sg(t, start, r.t0 + .9);
@@ -39,7 +28,7 @@ function state(tl, t) {
   const grow = sg(t, r.t0, Math.max(r.t0 + 1.4, r.t1 - .2)), plant = PLANTS[q.plante] + (PLANTS[r.plante] - PLANTS[q.plante]) * (i ? grow : 1), zoom = ZOOMS[q.cadre] + (ZOOMS[r.cadre] - ZOOMS[q.cadre]) * u;
   const acts = r.actions?.length ? r.actions : ['repos'], span = (r.t1 - start) / acts.length, k = Math.min(acts.length - 1, Math.max(0, Math.trunc((t - start) / span)));
   let day = r.jour ?? q.jour ?? 1; if (r.lumiere === 'jours') { const d0 = q.jour ?? 1; day = Math.round(d0 + (day - d0) * clamp((t - r.t0) / (r.t1 - r.t0))); }
-  return { r, i, lum, plant, zoom, act: acts[k], at: t - start - k * span, span, bird: r.oiseaux ? sg(t, r.t0, r.t0 + 1.6) : 0, day };
+  return { r, q, i, start, lum, plant, zoom, act: acts[k], at: t - start - k * span, span, bird: r.oiseaux ? sg(t, r.t0, r.t0 + 1.6) : 0, day };
 }
 function bird(p, x, y, t, c, fly) {
   const f = fly ? Math.sin(t * 17) * 13 : -4; p.oval(x, y, 15, 9, c); p.circle(x + 13, y - 7, 7, c); p.poly([[x + 19, y - 9], [x + 28, y - 6], [x + 19, y - 4]], [240, 180, 70]);
@@ -74,7 +63,8 @@ function person(p, s, t, tn) {
     if (at > .6 && at < span - .3) { const [nx, ny] = R(83, 4); for (let k = 0; k < 26; k++) { const u = (t * 2.1 + k / 26) % 1; p.circle(nx + u * 44 + (k % 5 - 2) * 7, ny + u * u * (GY + 34 - ny), 4.5, mix([120, 200, 240], [210, 240, 255], k % 3 / 3)); } }
   }
 }
-export function createTele(mk, format) {
+// monde : ce que l'épisode a dessiné lui-même { decors, objets, personnages }
+export function createTele(mk, format, monde = {}) {
   const [W, H] = FORMATS[format], tall = H > W, A = mk(W, H), a = A.getContext('2d'), B = mk(W, H), b = B.getContext('2d'), S1 = mk(W >> 2, H >> 2), S2 = mk(W >> 4, H >> 4), O = mk(W, H), O2 = mk(W, H), o2 = O2.getContext('2d'), G = mk(W, H), g2 = G.getContext('2d');
   { const o = O.getContext('2d'), im = o.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const rx = x / (W / 2) - 1, ry = y / (H / 2) - 1, cx = Math.max(29 - x, x - (W - 30), 0), cy = Math.max(29 - y, y - (H - 30), 0), out = x < 5 || y < 5 || x > W - 6 || y > H - 6 || Math.hypot(cx, cy) > 24; im.data[(y * W + x) * 4 + 3] = out ? 255 : 255 * (1 - (y % 2 ? .905 : 1) * Math.max(.72, 1 - .18 * (.75 * rx * rx + .95 * ry * ry))); } o.putImageData(im, 0, 0); }
   const font = (px) => { a.font = `800 ${px}px "Cairo Tele", Cairo`; };
@@ -83,13 +73,19 @@ export function createTele(mk, format) {
   function decor(tl, t, s) {
     const [top, bot, lu] = s.lum, tn = (c) => mix([8, 12, 30], c, .25 + .75 * lu), tree = Math.max(0, s.plant - 2), z = (tall ? 720 / 690 * (1 - .12 * tree) : 1 - .14 * tree) * (1 + (tall ? .3 : .5) * s.zoom);
     const cx = (tall ? 690 : 640) + (SX - 750) * s.zoom * (tall ? .4 : .75), cy = (tall ? GY - 120 : 360) + (GY - 473) * s.zoom * (tall ? 0 : 1) - 60 * tree, p = new Pen(a, W, H, cx, cy, z), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z, r = s.r;
-    const gr = a.createLinearGradient(0, 0, 0, Math.max(1, hz)); gr.addColorStop(0, css(top)); gr.addColorStop(1, css(bot)); a.fillStyle = gr; a.fillRect(0, 0, W, H);
+    const gr = a.createLinearGradient(0, 0, 0, Math.max(1, hz)); gr.addColorStop(0, css(top)); gr.addColorStop(1, css(bot)); a.fillStyle = gr; a.fillRect(0, 0, W, H); sky(tl, t, s, p, cx, y0, z);
+    ground(p, s, t, tn, lu);
+  }
+  function sky(tl, t, s, p, cx, y0, z) {
+    const [top, bot, lu] = s.lum, r = s.r;
     if (lu < .6) for (let k = 0; k < 70; k++) p.circle((k * 197) % 1500 - 100, y0 + (k * 83) % 520, 1.7, mix(bot, WHITE, .75 * (1 - lu)));
     let ax, ay, night;
     if (r.lumiere === 'jours') { const u = (((t - r.t0) / (r.t1 - r.t0) * 3 + .25) % 1 + 1) % 1; ax = cx - W / 2 / z + (u * 2 % 1) * W / z; ay = y0 + 210 - Math.sin((u * 2 % 1) * PI) * 110; night = u >= .5; }
     else { night = lu < .5; ax = cx + (W / 2 / z) * (r.lumiere === 'soir' ? .62 : -.6); ay = r.lumiere === 'soir' ? GY - 90 : r.lumiere === 'matin' ? GY - 150 : y0 + 170; if (tl[Math.max(0, s.i - 1)].lumiere !== r.lumiere) ay += 260 * (1 - sg(t, r.t0 - .35, r.t0 + 1.6)); }
     if (night) { p.circle(ax, ay, 32, [232, 236, 244]); p.circle(ax + 14, ay - 8, 28, mix(top, bot, clamp((ay - y0) / (GY - y0)))); } else p.circle(ax, ay, 44, mix([255, 196, 110], [255, 224, 140], lu));
     for (const [x0, y, q] of [[120, 110, 1], [820, 60, 1.25], [480, 250, .8]]) { const x = (x0 + t * 9) % 1500 - 100, c = mix(top, [236, 240, 240], .55 * lu); for (const [dx, dy, rr] of [[-38, 6, 20], [-12, -6, 28], [20, 0, 24], [44, 8, 17]]) p.circle(x + dx * q, y0 + 60 + y + dy * q, rr * q, c); }
+  }
+  function ground(p, s, t, tn, lu) {
     for (const [col, h, ph] of [[tn([92, 150, 132]), 92, .0045], [tn([66, 126, 96]), 54, .0071]]) { const pts = [[-400, GY]]; for (let x = -400; x <= 1700; x += 20) pts.push([x, GY - h * (.72 + .28 * Math.sin(x * ph + h))]); p.poly([...pts, [1700, GY]], col); }
     p.rect(1080, GY - 150, 160, 150, tn([206, 176, 136])); p.poly([[1060, GY - 150], [1160, GY - 222], [1260, GY - 150]], tn([168, 74, 56])); p.rect(1140, GY - 80, 42, 80, tn([104, 66, 44]), 4); p.rect(1096, GY - 112, 30, 32, lu < .75 ? [255, 214, 120] : tn([120, 170, 186]), 3);
     for (let x = -388; x < 1060; x += 58) p.rect(x, GY - 62, 15, 66, tn([196, 150, 102]), 5); p.rect(-400, GY - 46, 1462, 9, tn([172, 126, 82])); p.rect(-400, GY, 2100, 900, tn([78, 140, 74]));
@@ -108,7 +104,9 @@ export function createTele(mk, format) {
   }
   // ctx reçoit l'image finie, à sa propre taille.
   return function draw(ctx, tl, total, t) {
-    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; decor(tl, t, s); texts(s, t);
+    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (s.r.decor && s.r.decor !== 'jardin') drawScene({ a, W, H, tall, tl, t, s, monde, sky }); else decor(tl, t, s);
+    if (s.i && (s.q.decor ?? 'jardin') !== (s.r.decor ?? 'jardin')) { const k = 1 - (t - s.start) / .3; if (k > 0) { a.fillStyle = `rgba(0,0,0,${k})`; a.fillRect(0, 0, W, H); } }
+    texts(s, t);
     b.globalCompositeOperation = 'source-over'; b.fillStyle = '#000'; b.fillRect(0, 0, W, H);
     [['#f00', 2], ['#0f0', 0], ['#00f', -2]].forEach(([col, dx]) => { o2.globalCompositeOperation = 'copy'; o2.drawImage(A, dx, 0); o2.globalCompositeOperation = 'multiply'; o2.fillStyle = col; o2.fillRect(0, 0, W, H); b.globalCompositeOperation = 'lighter'; b.drawImage(O2, 0, 0); });
     // Le halo s'ajoute après l'assombrissement des bords : sinon les tons clairs saturent et jaunissent.
