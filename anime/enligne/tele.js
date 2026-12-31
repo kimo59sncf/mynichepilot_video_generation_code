@@ -5,7 +5,7 @@ import { LANGUES, langue, narrateur, parle } from './engine/parole.js';
 import { PUBLICS, STYLE_AUTO, TONS, ecrire, redessiner, chercher, iaPrete } from './engine/ia.js';
 import { AMBIANCES, VISUELS, charger3D, propre } from './engine/visuels.js';
 import { ACTIONS, FORMATS, FPS, LIGHTS, PLANTS, ZOOMS, createTele, strip, timeline, validate } from './engine/tele.js';
-import { STYLES, styleDe } from './engine/styles.js';
+import { STYLES, styleDe } from './engine/styles.js'; import { chargerVolume, libererVolume } from './engine/volume.js';
 import { SR, wavBytes } from './engine/sound.js';
 import { hash, lineKey } from './cle.js';
 import { ask, cache, caller, canvas, clearRec, dbCall, decode, encode, json, onStatus, recorded, recordings, save, saveRec, speak, status } from './commun.js';
@@ -65,20 +65,20 @@ async function styles() {
   pause(); films?.disconnect(); const n = ++vignettes, moi = vue === 'moi' && prev, actuel = pour === 'episode' ? styleDe(ep) : $('iastyle').value; $('vueex').setAttribute('aria-pressed', !moi); $('vuemoi').setAttribute('aria-pressed', !!moi);
   $('styleaide').textContent = pour === 'episode' ? 'Touchez un style pour l’appliquer à votre épisode. Le texte, les voix et les gestes ne changent pas.' : 'Touchez un style pour votre nouvel épisode.';
   const cards = Object.entries(STYLES).map(([k, s]) => { const c = moi ? h('canvas', { width: 640, height: 360 }) : h('video', { muted: true, loop: true, playsInline: true, preload: 'none', poster: `./galerie/${k}.jpg` }), b = h('button', { onclick: () => habiller(k) }, c, h('strong', {}, s.nom), h('span', {}, `Pour : ${STYLE_AUTO[k]}`), h('em', {}, k === actuel ? 'Style actuel' : 'Choisir')); b.setAttribute('aria-pressed', k === actuel); return { k, c, b }; });
-  $('styles').replaceChildren(...cards.map((x) => x.b));
+  const D3 = cards.filter((x) => STYLES[x.k].trois), D2 = cards.filter((x) => !STYLES[x.k].trois); $('styles').replaceChildren(h('h3', {}, 'Styles 3D'), ...D3.map((x) => x.b), h('h3', {}, 'Styles dessinés'), ...D2.map((x) => x.b));
   if (!moi) { // seuls les exemples visibles se chargent et tournent
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
     films = new IntersectionObserver((L) => L.forEach(async (e) => { const c = e.target; c.vu = e.isIntersecting; if (!c.vu) return c.pause(); try { if (!c.src) c.src = await film1(cards.find((x) => x.c === c).k); if (c.vu && n === vignettes) await c.play(); } catch { /* l'image fixe reste affichée */ } }), { threshold: .3 }); cards.forEach((x) => films.observe(x.c)); return;
   }
-  const t = pos, tl = prev.tl, total = prev.total, e = ep; for (const { k, c } of cards) { await new Promise((ok) => setTimeout(ok, 15)); if (n !== vignettes || !$('styledlg').open) return; const l = []; createTele(suivi(l), '16x9', { ...e, style: k })(c.getContext('2d'), tl, total, t); l.forEach((x) => { x.width = x.height = 0; }); }
+  const t = pos, tl = prev.tl, total = prev.total, e = ep; for (const { k, c } of cards) { await new Promise((ok) => setTimeout(ok, 15)); if (n !== vignettes || !$('styledlg').open) return; if (STYLES[k].trois) await chargerVolume(); if (n !== vignettes) return; const l = []; createTele(suivi(l), '16x9', { ...e, style: k })(c.getContext('2d'), tl, total, t); l.forEach((x) => { x.width = x.height = 0; }); }
 }
 $('vueex').onclick = () => { vue = 'exemples'; styles(); }; $('vuemoi').onclick = () => { vue = 'moi'; styles(); }; $('styledlg').onclose = () => { vignettes++; films?.disconnect(); $('styles').replaceChildren(); };
-function habiller(k) { $('styledlg').close(); if (pour === 'nouveau') { $('iastyle').value = k; return; } if (styleDe(ep) === k) return; if (k === 'tele') delete ep.style; else ep.style = k; film = null; $('download').hidden = true; frame(); changed(true); }
+function habiller(k) { $('styledlg').close(); if (pour === 'nouveau') { $('iastyle').value = k; return; } if (styleDe(ep) === k) return; if (k === 'tele') delete ep.style; else ep.style = k; film = null; $('download').hidden = true; if (STYLES[k].trois) avecRelief().then(paint); else libererVolume(); frame(); changed(true); }
 $('style').onclick = $('galerie').onclick = () => galerie('episode'); $('iagalerie').onclick = () => galerie('nouveau'); $('stylefermer').onclick = () => $('styledlg').close();
 for (const [id, o] of [['iapublic', PUBLICS], ['iaton', TONS]]) $(id).append(...Object.entries(o).map(([k, v]) => h('option', { value: k }, v)));
 // Les images en relief se chargent seulement quand l'épisode en contient.
-let relief; const avecRelief = async () => { if (ep.repliques.some((r) => r.visuel) && !relief) { relief = true; await charger3D(); } };
-$('iastyle').append(...Object.entries(STYLES).map(([k, s]) => h('option', { value: k }, s.nom)));
+let relief; const avecRelief = async () => { if (STYLES[styleDe(ep)].trois && !await chargerVolume()) $('styleaide3d').hidden = false; else $('styleaide3d').hidden = true; if (ep.repliques.some((r) => r.visuel) && !relief) { relief = true; await charger3D(); } };
+for (const [nom, d3] of [['Styles 3D', true], ['Styles dessinés', false]]) $('iastyle').append(h('optgroup', { label: nom }, ...Object.entries(STYLES).filter(([, s]) => !!s.trois === d3).map(([k, s]) => h('option', { value: k }, s.nom))));
 function loop() { if (!playing) return; pos = Math.min(audio.currentTime, prev.total - .05); paint(); requestAnimationFrame(loop); }
 function pause() { playing = false; audio.pause(); $('play').textContent = 'Lire'; }
 $('play').onclick = guard(async () => { if (playing) return pause(); if (!prev) return; if (pos > prev.total - .2) pos = 0; audio.currentTime = pos; await audio.play(); playing = true; $('play').textContent = 'Pause'; loop(); });

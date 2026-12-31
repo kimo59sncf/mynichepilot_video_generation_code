@@ -1,5 +1,5 @@
 // Style « Vieille télé » pour le navigateur : reprise fidèle de theme_tele.py (même format d'épisode, mêmes décors).
-import { SR } from './sound.js'; import { Pen, clamp, css, mix, sg } from './pinceau.js'; import { drawScene } from './scene.js'; import { drawVisuel } from './visuels.js'; import { PenStyle, STYLES, matiere, styleDe } from './styles.js';
+import { SR } from './sound.js'; import { Pen, clamp, css, mix, sg } from './pinceau.js'; import { drawScene } from './scene.js'; import { drawVisuel } from './visuels.js'; import { drawVolume, volume } from './volume.js'; import { PenStyle, STYLES, matiere, styleDe } from './styles.js';
 export const FPS = 30, FORMATS = { '9x16': [720, 1280], '16x9': [1280, 720] };
 const GY = 545, SX = 850, FOOT = 587, PI = Math.PI;
 export const LIGHTS = { matin: [[92, 110, 160], [226, 160, 110], .85], jour: [[60, 128, 176], [150, 190, 190], 1], soir: [[70, 60, 110], [206, 120, 84], .72], nuit: [[10, 16, 40], [30, 40, 78], .42] };
@@ -106,7 +106,7 @@ export function createTele(mk, format, monde = {}) {
   }
   // ctx reçoit l'image finie, à sa propre taille.
   return function draw(ctx, tl, total, t) {
-    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (s.r.visuel) drawVisuel({ a, W, H, tall, t, r: s.r, fr, S, fond, cssDe }); else if (s.r.decor && s.r.decor !== 'jardin') drawScene({ a, W, H, tall, tl, t, s, monde, sky, plume, S, fond }); else decor(tl, t, s);
+    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (s.r.visuel) drawVisuel({ a, W, H, tall, t, r: s.r, fr, S, fond, cssDe }); else if (S?.trois && volume()) drawVolume({ a, W, H, tall, t, s, monde, S }); else if (s.r.decor && s.r.decor !== 'jardin') drawScene({ a, W, H, tall, tl, t, s, monde, sky, plume, S, fond }); else decor(tl, t, s);
     if (s.i && lieu(s.q) !== lieu(s.r)) { const k = 1 - (t - s.start) / .3; if (k > 0) { a.fillStyle = `rgba(0,0,0,${k})`; a.fillRect(0, 0, W, H); } }
     if (S) poser(a); texts(s, t);
     if (S) { const k = clamp(Math.min(t / .5, (total - t) / .6)); if (k < 1) { a.fillStyle = `rgba(0,0,0,${1 - k})`; a.fillRect(0, 0, W, H); } ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(A, 0, 0, ctx.canvas.width, ctx.canvas.height); return; }

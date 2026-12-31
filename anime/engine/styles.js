@@ -22,6 +22,15 @@ export const STYLES = {
   luxe: { nom: 'Noir et or', sombre: true, map: (c) => mix([14, 12, 12], [232, 190, 104], .1 + .78 * lum(c) ** 1.35), halo: .16, vignette: .55, grain: .1 },
   violet: { nom: 'Crépuscule violet', map: near(P('#60275f #504b92 #eb1764 #ffd51b #27d699 #14345a #f6d9e6 #f0a07c #8a5bb0 #ff8f5c #2b1a47'), .72), halo: .22, vignette: .3 },
 };
+// Styles 3D : « trois » règle la lumière et la caméra de volume.js ; le reste sert aux textes, aux graphiques et au dessin à plat de secours.
+Object.assign(STYLES, {
+  maquette: { nom: 'Maquette 3D', map: (c) => sat(c, 1.12), ombre: [5, 7, .25], vignette: .28, trois: { dalle: true, recul: 1.09, haut: .3, tourne: .26, fond: [[240, 220, 196], [206, 176, 152]], hemi: 2.4, cleK: 3.7, contre: [255, 226, 200], contreK: .7, expo: 1.08 } },
+  argile: { nom: 'Pâte à modeler 3D', map: (c) => mix(sat(c, 1.5), WHITE, .16), halo: .12, trois: { dalle: true, recul: 1.07, haut: .26, tourne: .22, fond: [[164, 216, 232], [250, 226, 196]], hemi: 2.9, cleK: 3.2, mat: .48, doux: 7, contre: [255, 200, 210] } },
+  soleil: { nom: 'Grand soleil 3D', map: (c) => sat(c, 1.2), vignette: .14, trois: { haut: .1, tourne: .24, hemi: 2.2, cleK: 4.4, mat: .85, doux: 2 } },
+  nuit3d: { nom: 'Enquête 3D', sombre: true, map: (c) => (red(c) ? mix(c, [196, 40, 44], .6) : gold(c) ? mix(c, [214, 150, 70], .5) : mix(mix([26, 34, 46], [198, 212, 226], lum(c) ** 1.1), c, .2)), vignette: .5, grain: .1, trois: { dalle: true, sombre: true, film: true, recul: 1.1, haut: .34, tourne: .3, fond: [[20, 30, 46], [6, 9, 16]], hemi: 1.1, cleK: 3.4, cle: [186, 212, 244], contre: [80, 210, 230], contreK: 2.2, lampe: [255, 158, 66], lampes: 1, mat: .55, expo: 1.15 } },
+  marbre: { nom: 'Marbre antique 3D', map: (c) => (red(c) ? mix(c, [176, 84, 58], .7) : gold(c) ? mix(c, [204, 164, 84], .6) : mix(mix([120, 110, 98], [246, 241, 230], lum(c) ** .6), c, .14)), vignette: .2, trois: { haut: .14, tourne: .24, hemi: 2.1, cleK: 4, mat: .5, doux: 3 } },
+});
+export const TROIS_D = Object.keys(STYLES).filter((k) => STYLES[k].trois);
 export const styleDe = (ep) => (Object.hasOwn(STYLES, ep?.style ?? '') ? ep.style : 'tele');
 const rnd = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
 

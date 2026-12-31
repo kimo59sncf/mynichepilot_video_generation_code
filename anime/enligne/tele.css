@@ -14,3 +14,4 @@ nav>button{margin-bottom:10px}.deux{display:grid;grid-template-columns:1fr 1fr;g
 #styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin:12px 0}
 #styles button{display:flex;flex-direction:column;gap:4px;padding:8px;text-align:start;line-height:1.35;font-weight:400}#styles video,#styles canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:4px;background:#000;pointer-events:none}
 #styles strong{font-size:17px}#styles span{color:var(--soft);font-size:14px;flex:1}#styles em{font-style:normal;font-weight:700;color:var(--go)}#styles [aria-pressed=true]{background:var(--sel);border-color:var(--deep)}#styles [aria-pressed=true] em{color:var(--deep)}
+#styles h3{grid-column:1/-1;margin:8px 0 0}

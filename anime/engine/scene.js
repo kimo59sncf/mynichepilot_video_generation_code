@@ -6,6 +6,7 @@ import { DECORS, OBJETS, PERSONNAGES } from './bibliotheque.js';
 export const FORMES = ['rect', 'oval', 'poly', 'ligne'], MOUVEMENTS = ['fixe', 'balance', 'flotte', 'traverse', 'tombe'];
 const GY = 545, own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined), hex = (h, d = [150, 150, 150]) => (/^#[0-9a-f]{6}$/i.test(h ?? '') ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : d);
 export const chooseDecor = (m, id) => own(m?.decors, id) ?? own(DECORS, id), chooseObjet = (m, id) => own(m?.objets, id) ?? own(OBJETS, id), choosePerso = (m, id) => own(m?.personnages, id) ?? own(PERSONNAGES, id);
+export { hex, look, same };
 const look = (c) => ({ role: c.role, robe: !!c.robe, barbe: !!c.barbe, coiffe: c.coiffe, habit: hex(c.habit, [226, 140, 58]), bas: hex(c.bas, [52, 84, 132]), couleurCoiffe: hex(c.couleurCoiffe, [60, 44, 38]), peau: hex(c.peau, [240, 208, 176]) });
 
 function shapes(p, list, X, Y, k, tn, s, rot = 0) {
@@ -35,9 +36,11 @@ export function place(s, t) {
   return out;
 }
 const focus = (r) => { const L = r.acteurs ?? []; return L.length ? clamp(L.reduce((n, c) => n + c.x, 0) / L.length, -160, 160) : 0; };
+// Cadrage commun aux styles dessinés et aux styles 3D.
+export function cadre(s, t, tall) { const u = same(s) ? sg(t, s.start, s.start + 1.2) : 1, zm = same(s) ? s.zoom : { large: 0, proche: .5, plante: 1 }[s.r.cadre] ?? 0; return { zm, F: focus(s.q) + (focus(s.r) - focus(s.q)) * u, z: (tall ? 1.2 : 1) * (1 + .4 * zm) * (1 + .025 * clamp((t - s.r.t0) / (s.r.t1 - s.r.t0))) }; }
 export function drawScene({ a, W, H, tall, tl, t, s, monde, sky, plume, S, fond }) {
-  const d = chooseDecor(monde, s.r.decor) ?? DECORS.rue, u = same(s) ? sg(t, s.start, s.start + 1.2) : 1, zm = same(s) ? s.zoom : { large: 0, proche: .5, plante: 1 }[s.r.cadre] ?? 0, lu0 = s.lum[2], lu = d.interieur ? Math.max(.78, lu0) : lu0, tn = (c) => mix([8, 12, 30], c, .25 + .75 * lu);
-  const F = focus(s.q) + (focus(s.r) - focus(s.q)) * u, z = (tall ? 1.2 : 1) * (1 + .4 * zm) * (1 + .025 * clamp((t - s.r.t0) / (s.r.t1 - s.r.t0))), cx = F * zm, cy = (tall ? GY - 120 : 360) + (tall ? 0 : 1) * (GY - 473) * zm, p = plume(cx, cy, z, t), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z;
+  const d = chooseDecor(monde, s.r.decor) ?? DECORS.rue, { F, zm, z } = cadre(s, t, tall), lu0 = s.lum[2], lu = d.interieur ? Math.max(.78, lu0) : lu0, tn = (c) => mix([8, 12, 30], c, .25 + .75 * lu);
+  const cx = F * zm, cy = (tall ? GY - 120 : 360) + (tall ? 0 : 1) * (GY - 473) * zm, p = plume(cx, cy, z, t), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z;
   if (d.interieur) { a.fillStyle = fond(tn(hex(d.fond, [214, 196, 166]))); a.fillRect(0, 0, W, H); }
   else { const g = a.createLinearGradient(0, 0, 0, Math.max(1, hz)); g.addColorStop(0, fond(s.lum[0])); g.addColorStop(1, fond(s.lum[1])); a.fillStyle = g; a.fillRect(0, 0, W, H); sky(tl, t, s, p, cx, y0, z);
     if (d.fond) { const c = tn(hex(d.fond)), pts = [[-900, GY]]; for (let x = -900; x <= 900; x += 20) pts.push([x, GY - 70 * (.72 + .28 * Math.sin(x * .006 + 2))]); p.poly([...pts, [900, GY]], c); } }
