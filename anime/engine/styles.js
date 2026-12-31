@@ -19,7 +19,7 @@ export const STYLES = {
   enquete: { nom: 'Enquête en noir', sombre: true, map: (c) => (red(c) ? mix(c, [214, 58, 48], .7) : mix([12, 14, 20], [226, 230, 238], .06 + .8 * lum(c) ** 1.25)), vignette: .75, halo: .1, grain: .34 },
   parchemin: { nom: 'Parchemin', map: (c) => mix(mix([62, 38, 22], [240, 220, 178], lum(c) ** .8), c, .22), encre: [74, 46, 28], trait: 1.8, groupe: 3, bord: 1.2, vignette: .4, grain: .4 },
   plan: { nom: 'Plan bleu', map: (c) => mix([24, 62, 122], [206, 226, 250], .06 + .26 * lum(c)), fond: () => [24, 62, 122], encre: [222, 236, 252], trait: 2, interne: 1.8, grain: .1, sansSol: true, texte: { c: [240, 246, 255], o: [255, 219, 120], s: [14, 38, 80] } },
-  luxe: { nom: 'Noir et or', sombre: true, map: (c) => mix([14, 12, 12], [232, 190, 104], .04 + .8 * lum(c) ** 1.7), halo: .16, vignette: .55, grain: .1 },
+  luxe: { nom: 'Noir et or', sombre: true, map: (c) => mix([14, 12, 12], [232, 190, 104], .1 + .78 * lum(c) ** 1.35), halo: .16, vignette: .55, grain: .1 },
   violet: { nom: 'Crépuscule violet', map: near(P('#60275f #504b92 #eb1764 #ffd51b #27d699 #14345a #f6d9e6 #f0a07c #8a5bb0 #ff8f5c #2b1a47'), .72), halo: .22, vignette: .3 },
 };
 export const styleDe = (ep) => (Object.hasOwn(STYLES, ep?.style ?? '') ? ep.style : 'tele');

@@ -5,7 +5,7 @@ const lib = process.argv[2], D = path.join(OUT, 'en-ligne'), at = (...p) => path
 fs.rmSync(D, { recursive: true, force: true }); for (const d of ['engine', 'fonts', 'ort', 'voix/pretes']) fs.mkdirSync(at(d), { recursive: true });
 const rel = (s) => s.replaceAll("'/engine/", "'./engine/");
 for (const f of fs.readdirSync(path.join(ROOT, 'engine'))) fs.copyFileSync(path.join(ROOT, 'engine', f), at('engine', f));
-for (const f of fs.readdirSync(path.join(ROOT, 'enligne'))) fs.copyFileSync(path.join(ROOT, 'enligne', f), at(f));
+fs.cpSync(path.join(ROOT, 'enligne'), D, { recursive: true });
 fs.writeFileSync(at('app.js'), rel(fs.readFileSync(path.join(ROOT, 'studio/app.js'), 'utf8')));
 fs.writeFileSync(at('style.css'), fs.readFileSync(path.join(ROOT, 'studio/style.css'), 'utf8').replace(/\/fonts\/\w+\/files\//g, 'fonts/'));
 for (const [p, w] of [['cairo', 700], ['cairo', 800], ['cairo', 900], ['amiri', 700]]) fs.copyFileSync(path.join(ROOT, 'node_modules/@fontsource', p, 'files', `${p}-arabic-${w}-normal.woff2`), at('fonts', `${p}-arabic-${w}-normal.woff2`));

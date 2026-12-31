@@ -2,7 +2,7 @@
 import { DECORS, OBJETS, PERSONNAGES } from './engine/bibliotheque.js';
 import { GESTES } from './engine/personnage.js';
 import { LANGUES, langue, narrateur, parle } from './engine/parole.js';
-import { PUBLICS, TONS, ecrire, redessiner, chercher, iaPrete } from './engine/ia.js';
+import { PUBLICS, STYLE_AUTO, TONS, ecrire, redessiner, chercher, iaPrete } from './engine/ia.js';
 import { AMBIANCES, VISUELS, charger3D, propre } from './engine/visuels.js';
 import { ACTIONS, FORMATS, FPS, LIGHTS, PLANTS, ZOOMS, createTele, strip, timeline, validate } from './engine/tele.js';
 import { STYLES, styleDe } from './engine/styles.js';
@@ -54,17 +54,27 @@ async function refresh() {
 // ---- aperçu
 const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 function paint() { if (!prev) return; draw(ctx, prev.tl, prev.total, pos); $('seek').value = pos; $('time').textContent = `${clock(pos)} / ${clock(prev.total)}`; }
-function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); rendre(); const l = []; draw = createTele(suivi(l), f, ep); rendre = () => l.forEach((c) => { c.width = c.height = 0; }); $('style').textContent = `Style : ${STYLES[styleDe(ep)].nom}`; paint(); }
+function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); rendre(); const l = []; draw = createTele(suivi(l), f, ep); rendre = () => l.forEach((c) => { c.width = c.height = 0; }); $('style').textContent = `Style : ${STYLES[styleDe(ep)].nom}. Changer`; paint(); }
 // Safari limite la mémoire des images : on libère celles d'un style avant d'en préparer un autre.
 let rendre = () => {}; const suivi = (l) => (w, h) => { const c = canvas(w, h); l.push(c); return c; };
-let vignettes = 0;
+// ---- galerie : un exemple animé par style, ou la scène en cours dans chaque style
+let vignettes = 0, pour = 'episode', vue = 'exemples', films; const petits = new Map();
+const film1 = (k) => { if (!petits.has(k)) { const p = fetch(`./galerie/${k}.mp4`).then((r) => { if (!r.ok) throw new Error(); return r.blob(); }).then((b) => URL.createObjectURL(b)); petits.set(k, p); p.catch(() => petits.delete(k)); } return petits.get(k); };
+function galerie(cible) { pour = cible; vue = 'exemples'; $('vues').hidden = cible !== 'episode'; if (!$('styledlg').open) $('styledlg').showModal(); $('styledlg').scrollTop = 0; styles(); }
 async function styles() {
-  if (!prev) return; pause(); const n = ++vignettes, t = pos, tl = prev.tl, total = prev.total, e = ep, cards = Object.entries(STYLES).map(([k, s]) => { const c = h('canvas', { width: 448, height: 252 }), b = h('button', { onclick: () => habiller(k) }, c, s.nom); b.setAttribute('aria-pressed', styleDe(ep) === k); return { k, c, b }; });
-  $('styles').replaceChildren(...cards.map((x) => x.b)); $('styledlg').showModal();
-  for (const { k, c } of cards) { await new Promise((ok) => setTimeout(ok, 15)); if (n !== vignettes || !$('styledlg').open) return; const l = []; createTele(suivi(l), '16x9', { ...e, style: k })(c.getContext('2d'), tl, total, t); l.forEach((x) => { x.width = x.height = 0; }); }
+  pause(); films?.disconnect(); const n = ++vignettes, moi = vue === 'moi' && prev, actuel = pour === 'episode' ? styleDe(ep) : $('iastyle').value; $('vueex').setAttribute('aria-pressed', !moi); $('vuemoi').setAttribute('aria-pressed', !!moi);
+  $('styleaide').textContent = pour === 'episode' ? 'Touchez un style pour l’appliquer à votre épisode. Le texte, les voix et les gestes ne changent pas.' : 'Touchez un style pour votre nouvel épisode.';
+  const cards = Object.entries(STYLES).map(([k, s]) => { const c = moi ? h('canvas', { width: 640, height: 360 }) : h('video', { muted: true, loop: true, playsInline: true, preload: 'none', poster: `./galerie/${k}.jpg` }), b = h('button', { onclick: () => habiller(k) }, c, h('strong', {}, s.nom), h('span', {}, `Pour : ${STYLE_AUTO[k]}`), h('em', {}, k === actuel ? 'Style actuel' : 'Choisir')); b.setAttribute('aria-pressed', k === actuel); return { k, c, b }; });
+  $('styles').replaceChildren(...cards.map((x) => x.b));
+  if (!moi) { // seuls les exemples visibles se chargent et tournent
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    films = new IntersectionObserver((L) => L.forEach(async (e) => { const c = e.target; c.vu = e.isIntersecting; if (!c.vu) return c.pause(); try { if (!c.src) c.src = await film1(cards.find((x) => x.c === c).k); if (c.vu && n === vignettes) await c.play(); } catch { /* l'image fixe reste affichée */ } }), { threshold: .3 }); cards.forEach((x) => films.observe(x.c)); return;
+  }
+  const t = pos, tl = prev.tl, total = prev.total, e = ep; for (const { k, c } of cards) { await new Promise((ok) => setTimeout(ok, 15)); if (n !== vignettes || !$('styledlg').open) return; const l = []; createTele(suivi(l), '16x9', { ...e, style: k })(c.getContext('2d'), tl, total, t); l.forEach((x) => { x.width = x.height = 0; }); }
 }
-function habiller(k) { $('styledlg').close(); if (styleDe(ep) === k) return; if (k === 'tele') delete ep.style; else ep.style = k; film = null; $('download').hidden = true; frame(); changed(true); }
-$('style').onclick = styles; $('stylefermer').onclick = () => $('styledlg').close();
+$('vueex').onclick = () => { vue = 'exemples'; styles(); }; $('vuemoi').onclick = () => { vue = 'moi'; styles(); }; $('styledlg').onclose = () => { vignettes++; films?.disconnect(); $('styles').replaceChildren(); };
+function habiller(k) { $('styledlg').close(); if (pour === 'nouveau') { $('iastyle').value = k; return; } if (styleDe(ep) === k) return; if (k === 'tele') delete ep.style; else ep.style = k; film = null; $('download').hidden = true; frame(); changed(true); }
+$('style').onclick = $('galerie').onclick = () => galerie('episode'); $('iagalerie').onclick = () => galerie('nouveau'); $('stylefermer').onclick = () => $('styledlg').close();
 for (const [id, o] of [['iapublic', PUBLICS], ['iaton', TONS]]) $(id).append(...Object.entries(o).map(([k, v]) => h('option', { value: k }, v)));
 // Les images en relief se chargent seulement quand l'épisode en contient.
 let relief; const avecRelief = async () => { if (ep.repliques.some((r) => r.visuel) && !relief) { relief = true; await charger3D(); } };
