@@ -1,24 +1,25 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio التربية السليمة</title><meta name="claude:search" content="Studio de dessin animé en arabe au style de vieille télévision : un personnage plante, arrose et voit pousser son arbre. On colle un hadith, un script ou une idée et l’IA écrit l’épisode, dessine les décors et place les personnages ; on retouche, on enregistre ou on fait lire la voix, puis on fabrique une vidéo verticale ou en paysage. Éditeur de courts épisodes et de hadiths illustrés."><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tele.css"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio التربية السليمة</title><meta name="claude:search" content="Studio de dessin animé en arabe et en français au style de vieille télévision : un personnage plante, arrose et voit pousser son arbre. On colle un hadith, un script ou une idée et l’IA écrit l’épisode, dessine les décors et place les personnages ; on retouche, on enregistre ou on fait lire la voix, puis on fabrique une vidéo verticale ou en paysage. Éditeur de courts épisodes et de hadiths illustrés."><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tele.css"></head>
 <body>
 <header><h1 lang="ar">التربية السليمة</h1>
-<label class="ep">Épisode <select id="episodes"></select></label><button id="ia" class="main" hidden>Créer avec l’IA</button><button id="new">Épisode vide</button>
+<label class="ep">Épisode <select id="episodes"></select></label><button id="ia" class="main">+ Nouvel épisode</button>
 <span id="state" role="status"></span><label class="ep">Format <select id="format"><option value="9x16">Vertical (TikTok, Reels)</option><option value="16x9">Paysage (YouTube)</option></select></label><button id="export" class="main">Fabriquer la vidéo</button><button id="download" hidden>Télécharger</button></header>
 <div id="error" role="alert" hidden></div>
 <main>
-<nav aria-label="Répliques"><button id="reglages">Titre et description</button><div id="list"></div><button id="add">Ajouter une réplique</button></nav>
+<nav aria-label="Répliques"><button id="ia2" class="tel">+ Nouvel épisode</button><button id="reglages">Titre et description</button><div id="list"></div><button id="add">Ajouter une réplique</button></nav>
 <section class="stage"><canvas id="cv" width="720" height="1280" class="tall" aria-label="Aperçu de l’épisode"></canvas>
 <div class="transport"><button id="play">Lire</button><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position"><output id="time">0:00 / 0:00</output></div>
 <div id="progress" hidden><progress id="bar" max="1" value="0"></progress><span id="pct"></span></div></section>
 <aside id="panel" aria-label="Réglages"></aside>
 </main>
-<dialog id="dlg"><form method="dialog"><label>Titre de l’épisode, en arabe<input id="title" dir="rtl" lang="ar" required></label><div class="row"><button value="cancel" formnovalidate>Annuler</button><button value="ok" class="main">Créer l’épisode</button></div></form></dialog>
-<dialog id="iadlg"><form id="iaform"><h2>Créer un épisode</h2>
+<dialog id="iadlg"><form id="iaform"><h2>Nouvel épisode</h2>
+<div class="deux"><label>Langue<select id="ialangue"><option value="ar">Arabe</option><option value="fr">Français</option></select></label><label>Voix<select id="iavoix"><option value="homme">Homme</option><option value="femme">Femme</option></select></label></div>
 <label>Je colle<select id="iagenre"><option value="idee">Une idée</option><option value="hadith">Un hadith ou un verset</option><option value="script">Un script déjà écrit</option></select></label>
 <label>Votre texte<textarea id="iatexte" rows="6" dir="auto" maxlength="12000" required></textarea></label>
 <label>Décor et mouvements (facultatif)<textarea id="iaimage" rows="2" dir="auto" maxlength="2000" placeholder="Laissez vide : l’IA choisit"></textarea></label>
 <label>Durée<select id="iaduree"><option value="1">Environ 1 minute</option><option value="3">Environ 3 minutes</option><option value="6">Environ 6 minutes</option></select></label>
+<p id="iaabsente" class="hint" hidden>L’IA n’est pas disponible ici. Vous pouvez commencer avec un épisode vide.</p>
 <p id="iaetat" class="hint" role="status"></p><p id="iaerr" role="alert"></p>
-<div class="row"><button type="button" id="iaannuler">Annuler</button><button id="iago" class="main">Créer l’épisode</button></div></form></dialog>
+<div class="row"><button type="button" id="iaannuler">Annuler</button><button type="button" id="vide">Épisode vide</button><button id="iago" class="main">Créer l’épisode</button></div></form></dialog>
 <audio id="audio" preload="auto"></audio><script type="module" src="tele.js"></script>
 </body></html>

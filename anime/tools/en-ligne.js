@@ -9,6 +9,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'enligne'))) fs.copyFileSync(path
 fs.writeFileSync(at('app.js'), rel(fs.readFileSync(path.join(ROOT, 'studio/app.js'), 'utf8')));
 fs.writeFileSync(at('style.css'), fs.readFileSync(path.join(ROOT, 'studio/style.css'), 'utf8').replace(/\/fonts\/\w+\/files\//g, 'fonts/'));
 for (const [p, w] of [['cairo', 700], ['cairo', 800], ['cairo', 900], ['amiri', 700]]) fs.copyFileSync(path.join(ROOT, 'node_modules/@fontsource', p, 'files', `${p}-arabic-${w}-normal.woff2`), at('fonts', `${p}-arabic-${w}-normal.woff2`));
+fs.copyFileSync(path.join(ROOT, 'node_modules/@fontsource/cairo/files/cairo-latin-800-normal.woff2'), at('fonts', 'cairo-latin-800-normal.woff2'));
 fs.writeFileSync(at('anime.html'), fs.readFileSync(path.join(ROOT, 'studio/index.html'), 'utf8').replace('</title>', '</title><meta name="claude:search" content="Studio de dessin animé en arabe : on écrit les scènes et les répliques d’une famille animée, on choisit décors, émotions et cadrages, on enregistre ou on fait lire les voix, puis on fabrique une vidéo en paysage ou en vertical. Montage vidéo, éditeur de cartoon.">').replace('"/style.css"', '"style.css"').replace('"/app.js"', '"app.js"'));
 const ep = load('pilote'), cast = loadCast(); fs.writeFileSync(at('pilote.json'), JSON.stringify(ep, null, 1)); fs.writeFileSync(at('cast.json'), JSON.stringify(cast, null, 1));
 const keys = []; for (const s of ep.scenes.flatMap((x) => x.shots).filter((x) => x.who)) { const k = lineKey(s), v = await voiceFor(ep, s, cast); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', v.file, '-b:a', '96k', at('voix/pretes', `${k}.mp3`)]); keys.push(k); }
@@ -21,7 +22,8 @@ for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-sim
 fs.copyFileSync(path.join(lib, 'mediabunny/package/dist/bundles/mediabunny.min.mjs'), at('mediabunny.min.mjs'));
 fs.writeFileSync(at('voix/phonemes.js'), fs.readFileSync(path.join(P, 'piper_phonemize.js'), 'utf8') + '\nexport default createPiperPhonemize;\n');
 let total = 0; const put = (n, b) => { fs.writeFileSync(at('voix', n), b); total += b.length; return `./voix/${n}`; };
-const m = fs.readFileSync(path.join(MODEL, 'ar_JO-kareem-medium.onnx')), Z = 22e6, files = []; for (let i = 0; i * Z < m.length; i++) files.push(put(`modele-${i + 1}.bin`, m.subarray(i * Z, (i + 1) * Z)));
-const espeak = put('espeak.bin', fs.readFileSync(path.join(P, 'piper_phonemize.data'))), wasm = put('phonemes.wasm', fs.readFileSync(path.join(P, 'piper_phonemize.wasm')));
-fs.writeFileSync(at('voix/modele.json'), JSON.stringify({ files, espeak, wasm, total }));
+const Z = 22e6, espeak = put('espeak.bin', fs.readFileSync(path.join(P, 'piper_phonemize.data'))), wasm = put('phonemes.wasm', fs.readFileSync(path.join(P, 'piper_phonemize.wasm'))), socle = total, voix = {};
+// Voix françaises : siwis (femme) et upmc, voix 1 (homme), dépliées dans <bibliothèques>/fr/.
+for (const [id, file, lang, sid] of [['ar', path.join(MODEL, 'ar_JO-kareem-medium.onnx'), 'ar'], ['fr_femme', path.join(lib, 'fr/siwis/fr_FR-siwis-medium.onnx'), 'fr'], ['fr_homme', path.join(lib, 'fr/upmc/fr_FR-upmc-medium.onnx'), 'fr', 1]]) { const m = fs.readFileSync(file), files = []; for (let i = 0; i * Z < m.length; i++) files.push(put(`${id === 'ar' ? 'modele' : id}-${i + 1}.bin`, m.subarray(i * Z, (i + 1) * Z))); voix[id] = { files, lang, sid, total: socle + m.length }; }
+fs.writeFileSync(at('voix/modele.json'), JSON.stringify({ espeak, wasm, voix }));
 console.log(D);

@@ -42,3 +42,9 @@ Sans la page : `npm run render -- pilote` (ajoutez `--sans-sous-titres` si besoi
 On colle une idée, un hadith ou un script : `engine/ia.js` demande à Claude les répliques, les décors et les objets sous forme de données,
 les nettoie, puis `engine/scene.js` les dessine. Décors, objets et personnages prêts : `engine/bibliotheque.js`. Gestes : `engine/personnage.js`.
 Une citation doit figurer mot pour mot dans le texte collé et reste bloquée tant qu'une personne ne l'a pas vérifiée.
+
+## Langues et voix (version en ligne)
+
+Arabe ou français, voix d'homme ou de femme (`engine/parole.js`). La page calcule elle-même une voix Piper : Kareem en arabe,
+SIWIS (CC BY 4.0) et UPMC Pierre (CC BY-SA 4.0) en français. `node tools/voix-naturelles.js episode.json` prépare à la place les voix
+Edge, plus naturelles ; la page les utilise quand toutes les répliques non enregistrées en ont une.

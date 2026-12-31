@@ -67,9 +67,9 @@ function person(p, s, t, tn) {
 export function createTele(mk, format, monde = {}) {
   const [W, H] = FORMATS[format], tall = H > W, A = mk(W, H), a = A.getContext('2d'), B = mk(W, H), b = B.getContext('2d'), S1 = mk(W >> 2, H >> 2), S2 = mk(W >> 4, H >> 4), O = mk(W, H), O2 = mk(W, H), o2 = O2.getContext('2d'), G = mk(W, H), g2 = G.getContext('2d');
   { const o = O.getContext('2d'), im = o.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const rx = x / (W / 2) - 1, ry = y / (H / 2) - 1, cx = Math.max(29 - x, x - (W - 30), 0), cy = Math.max(29 - y, y - (H - 30), 0), out = x < 5 || y < 5 || x > W - 6 || y > H - 6 || Math.hypot(cx, cy) > 24; im.data[(y * W + x) * 4 + 3] = out ? 255 : 255 * (1 - (y % 2 ? .905 : 1) * Math.max(.72, 1 - .18 * (.75 * rx * rx + .95 * ry * ry))); } o.putImageData(im, 0, 0); }
-  const font = (px) => { a.font = `800 ${px}px "Cairo Tele", Cairo`; };
+  const fr = monde.langue === 'fr', font = (px) => { a.font = `800 ${px}px "Cairo Tele", Cairo`; };
   const wrap = (t, w) => { const L = []; let cur = ''; for (const m of t.split(/\s+/)) { const n = cur ? `${cur} ${m}` : m; if (cur && a.measureText(n).width > w) { L.push(cur); cur = m; } else cur = n; } return [...L, cur]; };
-  const label = (t, x, y, px, col, stroke = 4) => { font(px); a.textAlign = 'center'; a.textBaseline = 'middle'; a.direction = 'rtl'; a.lineJoin = 'round'; if (stroke) { a.lineWidth = stroke * 2; a.strokeStyle = 'rgb(10,16,24)'; a.strokeText(t, x, y); } a.fillStyle = css(col); a.fillText(t, x, y); };
+  const label = (t, x, y, px, col, stroke = 4) => { font(px); a.textAlign = 'center'; a.textBaseline = 'middle'; a.direction = fr ? 'ltr' : 'rtl'; a.lineJoin = 'round'; if (stroke) { a.lineWidth = stroke * 2; a.strokeStyle = 'rgb(10,16,24)'; a.strokeText(t, x, y); } a.fillStyle = css(col); a.fillText(t, x, y); };
   function decor(tl, t, s) {
     const [top, bot, lu] = s.lum, tn = (c) => mix([8, 12, 30], c, .25 + .75 * lu), tree = Math.max(0, s.plant - 2), z = (tall ? 720 / 690 * (1 - .12 * tree) : 1 - .14 * tree) * (1 + (tall ? .3 : .5) * s.zoom);
     const cx = (tall ? 690 : 640) + (SX - 750) * s.zoom * (tall ? .4 : .75), cy = (tall ? GY - 120 : 360) + (GY - 473) * s.zoom * (tall ? 0 : 1) - 60 * tree, p = new Pen(a, W, H, cx, cy, z), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z, r = s.r;
@@ -97,7 +97,7 @@ export function createTele(mk, format, monde = {}) {
   }
   function texts(s, t) {
     const r = s.r, holy = r.type !== 'recit';
-    if (r.etiquette || s.day > 1) { const T = r.etiquette || `اليوم ${String(s.day).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])}`, y = tall ? 110 : 48; font(30); const w = Math.max(200, a.measureText(T).width + 48); a.fillStyle = 'rgb(12,20,30)'; a.beginPath(); a.moveTo(72, y); a.arcTo(60 + w, y, 60 + w, y + 58, 12); a.arcTo(60 + w, y + 58, 60, y + 58, 12); a.arcTo(60, y + 58, 60, y, 12); a.arcTo(60, y, 60 + w, y, 12); a.fill(); label(T, 60 + w / 2, y + 30, 30, WHITE, 0); }
+    if (r.etiquette || s.day > 1) { const T = r.etiquette || (fr ? `Jour ${s.day}` : '') || `اليوم ${String(s.day).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])}`, y = tall ? 110 : 48; font(30); const w = Math.max(200, a.measureText(T).width + 48); a.fillStyle = 'rgb(12,20,30)'; a.beginPath(); a.moveTo(72, y); a.arcTo(60 + w, y, 60 + w, y + 58, 12); a.arcTo(60 + w, y + 58, 60, y + 58, 12); a.arcTo(60, y + 58, 60, y, 12); a.arcTo(60, y, 60 + w, y, 12); a.fill(); label(T, 60 + w / 2, y + 30, 30, WHITE, 0); }
     if (t < r.t0 - .05 || t > r.t1 + .4) return;
     const fs = tall ? (holy ? 46 : 44) : 46, lh = fs * 1.55; font(fs); const rows = wrap(r.texte, W * (tall ? .84 : .86)); let cy = H * (tall ? .775 : .905) - (rows.length - 1) * lh / 2 * (tall ? 1 : 2);
     if (holy && r.source) { cy -= tall ? 0 : 30; label(r.source, W / 2, cy + rows.length * lh - lh * .1, 25, WHITE, 3); } rows.forEach((x, k) => label(x, W / 2, cy + k * lh, fs, holy ? GOLD : WHITE));

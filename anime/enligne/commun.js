@@ -47,7 +47,7 @@ export function caller(file, onMsg) {
     jobs.set(++n, { ok, ko }); w.postMessage({ n, ...data }, tr);
   });
 }
-export const speak = caller('./voix-worker.js', (d) => { if (d.load < 1) status(`Téléchargement de la voix arabe, la première fois : ${Math.floor(d.load * 100)} %`); });
+export const speak = caller('./voix-worker.js', (d) => { if (d.load < 1) status(`Téléchargement de la voix, la première fois : ${Math.floor(d.load * 100)} %`); });
 
 // ---- vidéo : paint(ctx, i) dessine l'image i
 export async function encode({ w, h, fps, total, sound, bitrate, j, paint }) {
