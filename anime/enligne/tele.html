@@ -20,7 +20,7 @@
 <label>Je colle<select id="iagenre"><option value="idee">Une idée ou un sujet</option><option value="hadith">Un hadith ou un verset</option><option value="script">Un script déjà écrit</option></select></label>
 <label>Votre texte<textarea id="iatexte" rows="6" dir="auto" maxlength="12000" required></textarea></label>
 <label>Décor et mouvements (facultatif)<textarea id="iaimage" rows="2" dir="auto" maxlength="2000" placeholder="Laissez vide : l’IA choisit"></textarea></label>
-<label>Durée<select id="iaduree"><option value="1">Environ 1 minute</option><option value="3">Environ 3 minutes</option><option value="6">Environ 6 minutes</option></select></label>
+<label>Durée<select id="iaduree"><option value="0.5">Environ 30 secondes</option><option value="0.75">Environ 45 secondes</option><option value="1" selected>Environ 1 minute</option><option value="3">Environ 3 minutes</option><option value="6">Environ 6 minutes</option></select></label><p id="iaduscript" class="hint" hidden>Un script déjà écrit est gardé en entier : la vidéo peut durer plus longtemps que la durée choisie.</p>
 <p id="iaabsente" class="hint" hidden>L’IA n’est pas disponible ici. Vous pouvez commencer avec un épisode vide.</p>
 <p id="iaetat" class="hint" role="status"></p><p id="iaerr" role="alert"></p>
 <div class="row"><button type="button" id="iaannuler">Annuler</button><button type="button" id="vide">Épisode vide</button><button id="iago" class="main">Créer l’épisode</button></div></form></dialog>
