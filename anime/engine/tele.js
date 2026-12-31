@@ -17,7 +17,7 @@ export function timeline(ep, dur) {
   ep.repliques.forEach((r, i) => {
     const d = dur[i] ?? Math.max(1.5, strip(r.voix).length / 11), cur = { ...prev, actions: ['repos'], oiseaux: false };
     for (const k of ['lumiere', 'plante', 'cadre', 'actions', 'oiseaux', 'jour', 'decor', 'acteurs', 'objets']) if (r[k] !== undefined) cur[k] = r[k];
-    out.push({ ...cur, t0: t, t1: t + d, type: r.type ?? 'recit', etiquette: r.etiquette, source: r.source, texte: r.texte || strip(r.voix), visuel: r.visuel }); t += d + (r.pause ?? .55); prev = cur;
+    out.push({ ...cur, t0: t, t1: t + d, type: r.type ?? 'recit', etiquette: r.etiquette, camera: r.camera, source: r.source, texte: r.texte || strip(r.voix), visuel: r.visuel }); t += d + (r.pause ?? .55); prev = cur;
   });
   return { tl: out, total: t + 1.4 };
 }

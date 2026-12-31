@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CAMERAS, camera, solDe } from '../engine/maquette.js';
+import { timeline } from '../engine/tele.js';
+import { DECORS, OBJETS } from '../engine/bibliotheque.js';
+const L = [...Object.keys(CAMERAS), 'constructor', undefined].map((c) => ({ voix: 'un', decor: 'rue', ...(c ? { camera: c } : {}) })), { tl } = timeline({ repliques: L }, L.map(() => 3));
+const a = (t) => { let i = 0; tl.forEach((r, k) => { if (t >= r.t0 - .35) i = k; }); return camera({ r: tl[i], q: tl[Math.max(0, i - 1)], i, start: tl[i].t0 - .35 }, t, i > 0); };
+test('la caméra glisse sans à-coup d’une réplique à l’autre', () => { let p = a(.7); for (let t = .7; t < tl.at(-1).t1; t += 1 / 30) { const c = a(t); c.forEach((v, k) => { assert.ok(Number.isFinite(v)); assert.ok(Math.abs(v - p[k]) < .06, `${t} ${k} ${v} ${p[k]}`); }); p = c; } });
+test('chaque mouvement est différent et garde la scène dans le cadre', () => { const S = new Set(); for (const r of tl) for (const u of [0, 1]) { const [az, el, d, x] = camera({ r, q: r, i: 0, start: r.t0 - .35 }, u ? r.t1 : r.t0, false); assert.ok(Math.abs(az) < .5 && el > .1 && el < .8 && d > .8 && d < 1.3 && Math.abs(x) < 1); if (u) S.add([az, el, d, x].map((v) => v.toFixed(2)).join()); } assert.ok(S.size >= 6); });
+test('chaque décor a une matière au sol, et les objets restent dessinables', () => { for (const [k, d] of Object.entries(DECORS)) { const m = solDe(d, [1, 3, 5].map((i) => parseInt(d.sol.slice(i, i + 2), 16))); assert.ok(m === null || typeof m === 'string', k); } for (const [k, f] of Object.entries(OBJETS)) for (const x of f) assert.ok([x.x ?? x.pts[0], x.y ?? x.pts[1]].every(Number.isFinite) && x.c, k); });

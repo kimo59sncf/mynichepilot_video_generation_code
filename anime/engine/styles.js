@@ -24,7 +24,7 @@ export const STYLES = {
 };
 // Styles 3D : « trois » règle la lumière et la caméra de volume.js ; le reste sert aux textes, aux graphiques et au dessin à plat de secours.
 Object.assign(STYLES, {
-  maquette: { nom: 'Maquette 3D', map: (c) => sat(c, 1.12), ombre: [5, 7, .25], vignette: .28, trois: { dalle: true, recul: 1.09, haut: .3, tourne: .26, fond: [[240, 220, 196], [206, 176, 152]], hemi: 2.4, cleK: 3.7, contre: [255, 226, 200], contreK: .7, expo: 1.08 } },
+  maquette: { nom: 'Maquette 3D', map: (c) => sat(c, 1.12), ombre: [5, 7, .25], vignette: .28, trois: { dalle: true, riche: true, fond: [[238, 224, 206], [206, 180, 158]], hemi: 1.1, env: .75, cleK: 3.9, contre: [255, 226, 200], contreK: .5, expo: 1.05, mat: .68 } },
   argile: { nom: 'Pâte à modeler 3D', map: (c) => mix(sat(c, 1.5), WHITE, .16), halo: .12, trois: { dalle: true, recul: 1.07, haut: .26, tourne: .22, fond: [[164, 216, 232], [250, 226, 196]], hemi: 2.9, cleK: 3.2, mat: .48, doux: 7, contre: [255, 200, 210] } },
   soleil: { nom: 'Grand soleil 3D', map: (c) => sat(c, 1.2), vignette: .14, trois: { haut: .1, tourne: .24, hemi: 2.2, cleK: 4.4, mat: .85, doux: 2 } },
   nuit3d: { nom: 'Enquête 3D', sombre: true, map: (c) => (red(c) ? mix(c, [196, 40, 44], .6) : gold(c) ? mix(c, [214, 150, 70], .5) : mix(mix([26, 34, 46], [198, 212, 226], lum(c) ** 1.1), c, .2)), vignette: .5, grain: .1, trois: { dalle: true, sombre: true, film: true, recul: 1.1, haut: .34, tourne: .3, fond: [[20, 30, 46], [6, 9, 16]], hemi: 1.1, cleK: 3.4, cle: [186, 212, 244], contre: [80, 210, 230], contreK: 2.2, lampe: [255, 158, 66], lampes: 1, mat: .55, expo: 1.15 } },
