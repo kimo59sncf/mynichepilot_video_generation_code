@@ -1,7 +1,7 @@
 // Studio « Vieille télé » en ligne.
 import { DECORS, OBJETS, PERSONNAGES } from './engine/bibliotheque.js';
 import { GESTES } from './engine/personnage.js';
-import { LANGUES, langue, narrateur, parle } from './engine/parole.js';
+import { LANGUES, MEILLEURE, TIMBRES, langue, narrateur, parle } from './engine/parole.js';
 import { PUBLICS, STYLE_AUTO, TONS, ecrire, redessiner, chercher, iaPrete } from './engine/ia.js';
 import { AMBIANCES, VISUELS, charger3D, propre } from './engine/visuels.js';
 import { ACTIONS, FORMATS, FPS, LIGHTS, PLANTS, ZOOMS, createTele, strip, timeline, validate } from './engine/tele.js';
@@ -23,18 +23,20 @@ const put = (o, k, v, again) => { if (v === undefined || v === '' || v === false
 const box = (label, on, f) => { const c = h('input', { type: 'checkbox', checked: !!on }); c.onchange = () => f(c.checked); return h('label', { className: 'ck' }, c, label); };
 
 // ---- épisodes
-const ids = (e) => { const used = new Set(e.repliques.map((r) => r.id).filter(Boolean)); let n = 1; for (const r of e.repliques) if (!r.id) { while (used.has(`r${n}`)) n++; r.id = `r${n}`; used.add(r.id); } return e; };
+const ids = (e) => { for (const r of e.repliques) for (const o of r.objets ?? []) if (o.taille >= 5) o.taille = 1; /* ancienne erreur de l'IA */ const used = new Set(e.repliques.map((r) => r.id).filter(Boolean)); let n = 1; for (const r of e.repliques) if (!r.id) { while (used.has(`r${n}`)) n++; r.id = `r${n}`; used.add(r.id); } return e; };
 const read = async (id) => { const s = await dbCall((db) => db.doc(`tele/${id}`).get()); if (s.exists) return ids(structuredClone(s.data())); if (id === DEMO) return ids(await json(`./${DEMO}.json`)); throw new Error('Cet épisode n’existe plus.'); };
 const newId = () => { const s = new Set(ep.repliques.map((r) => r.id)); let n = 1; while (s.has(`r${n}`)) n++; return `r${n}`; };
 async function flush() { clearTimeout(timer); if (dirty) { const id = ep.id, data = structuredClone(ep); dirty = false; const p = saving.catch(() => {}).then(() => dbCall((db) => db.doc(`tele/${id}`).set(data))); saving = p; try { await p; } catch (e) { dirty = true; throw e; } } }
 function changed(again) { dirty = true; status('Modification en cours…'); list(); if (again) panel(); clearTimeout(timer); timer = setTimeout(guard(async () => { await flush(); await refresh(); }), 700); }
 
 // ---- voix : une seule voix de synthèse par épisode, pour ne pas en changer au milieu
-const mixer = caller('./son-worker.js'), mem = new Map(), ready = json('./voix/pretes/liste.json').then((l) => new Set(l));
-const keyOf = (e, r) => lineKey({ who: narrateur(e).cle, text: r.voix });
+const mixer = caller('./son-worker.js'), mem = new Map(), ready = json('./voix/pretes/paquets.json').then((l) => new Set(l), () => new Set());
+const keyOf = (e, r) => lineKey({ who: `${narrateur(e).cle}-${langue(e)}`, text: parle(r.voix, langue(e), cited(r)) }); // même calcul dans tools/voix-naturelles.js
+const paquets = new Map(), octets = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer;
+function paquet(n) { if (!paquets.has(n)) { const p = json(`./voix/pretes/${n}.json`); paquets.set(n, p); p.catch(() => paquets.delete(n)); } return paquets.get(n); }
 function line(e, r, kind) {
   const N = narrateur(e).natif, text = parle(r.voix, langue(e), cited(r)), k = kind === 'edge' ? keyOf(e, r) : `k2-${lineKey({ who: JSON.stringify(N), text })}`; if (mem.has(k)) return mem.get(k);
-  const p = (async () => { if (kind === 'edge') return decode(await (await fetch(`./voix/pretes/${k}.mp3`)).arrayBuffer()); const c = await cache(k); if (c) return c; const x = await speak({ text, v: N, speed: langue(e) === 'ar' ? .95 : 1 }); cache(k, x); return x; })();
+  const p = (async () => { if (kind === 'edge') return decode(octets((await paquet(`voix-${narrateur(e).cle}`))[k])); const c = await cache(k); if (c) return c; const x = await speak({ text, v: N, speed: langue(e) === 'ar' ? .95 : 1 }); cache(k, x); return x; })();
   mem.set(k, p); p.catch(() => mem.delete(k)); return p;
 }
 async function prepare() {
@@ -43,18 +45,18 @@ async function prepare() {
   const { tl, total } = timeline(e, voices.map((v) => v ? v.length / SR : undefined)), key = hash(JSON.stringify([tl, kind, L.map((r) => [r.voix, rs[r.id]?.v])]));
   if (prev?.key === key && prev.id === e.id) return prev;
   status('Mélange du son…'); const x = await mixer({ tl, total, voices });
-  return { id: e.id, kind, key, tl, total, x, mine: new Set(Object.keys(rs)), warning: err ? `Une partie des voix manque : ${err.message} Vous pouvez enregistrer la vôtre à la place.` : null };
+  return { id: e.id, kind, provisoire: kind !== 'edge' && rest.length > 0, key, tl, total, x, mine: new Set(Object.keys(rs)), warning: err ? `Une partie des voix manque : ${err.message} Vous pouvez enregistrer la vôtre à la place.` : null };
 }
 async function refresh() {
   const n = ++seq, id = ep.id; await avecRelief(); const p = await prepare(); if (n !== seq || id !== ep.id) return;
   if (p !== prev) { pause(); if (prev?.url) URL.revokeObjectURL(prev.url); prev = p; p.url = URL.createObjectURL(new Blob([wavBytes(p.x)], { type: 'audio/wav' })); audio.src = p.url; if (film) { film = null; $('download').hidden = true; } }
-  show(p.warning); status(dirty ? 'Modification en cours…' : 'Enregistré'); $('seek').max = p.total; pos = Math.min(pos, p.total - .05); paint(); list(); if (!$('panel').contains(document.activeElement)) panel();
+  $('voixaide').hidden = !p.provisoire; show(p.warning); status(dirty ? 'Modification en cours…' : 'Enregistré'); $('seek').max = p.total; pos = Math.min(pos, p.total - .05); paint(); list(); if (!$('panel').contains(document.activeElement)) panel();
 }
 
 // ---- aperçu
 const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 function paint() { if (!prev) return; draw(ctx, prev.tl, prev.total, pos); $('seek').value = pos; $('time').textContent = `${clock(pos)} / ${clock(prev.total)}`; }
-function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); rendre(); const l = []; draw = createTele(suivi(l), f, ep); rendre = () => l.forEach((c) => { c.width = c.height = 0; }); $('style').textContent = `Style : ${STYLES[styleDe(ep)].nom}. Changer`; paint(); }
+function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); rendre(); const l = []; draw = createTele(suivi(l), f, ep); rendre = () => l.forEach((c) => { c.width = c.height = 0; }); $('style').textContent = `Style : ${STYLES[styleDe(ep)].nom}. Changer`; $('voix').textContent = `Voix : ${narrateur(ep).nom}. Changer`; paint(); }
 // Safari limite la mémoire des images : on libère celles d'un style avant d'en préparer un autre.
 let rendre = () => {}; const suivi = (l) => (w, h) => { const c = canvas(w, h); l.push(c); return c; };
 // ---- galerie : un exemple animé par style, ou la scène en cours dans chaque style
@@ -86,7 +88,17 @@ function pause() { playing = false; audio.pause(); $('play').textContent = 'Lire
 $('play').onclick = guard(async () => { if (playing) return pause(); if (!prev) return; if (pos > prev.total - .2) pos = 0; audio.currentTime = pos; await audio.play(); playing = true; $('play').textContent = 'Pause'; loop(); });
 audio.onended = pause; $('seek').oninput = () => { pos = +$('seek').value; if (playing) audio.currentTime = pos; paint(); }; $('format').onchange = frame;
 
-const QUI = { homme: 'Homme', femme: 'Femme' };
+const QUI = { homme: 'Voix d’homme', femme: 'Voix de femme' }, essai = new Audio(); let ecoute;
+// ---- choix de la voix : un extrait à écouter pour chacune
+function voix() {
+  pause(); const l = langue(ep), N = narrateur(ep), g0 = ep.narrateur === 'femme' ? 'femme' : 'homme', B = []; if (!$('voixdlg').open) $('voixdlg').showModal();
+  const fini = () => { ecoute = null; B.forEach((b) => { b.textContent = 'Écouter'; }); }; essai.onended = fini;
+  $('timbres').replaceChildren(...Object.entries(TIMBRES[l]).flatMap(([g, T]) => [h('h3', {}, QUI[g]), ...Object.entries(T).map(([k, v]) => {
+    const b = h('button', { onclick: async () => { const s = `${k}-${l}`; essai.pause(); if (ecoute === s) return fini(); fini(); ecoute = s; b.textContent = 'Arrêter'; try { essai.src = `data:audio/mpeg;base64,${(await paquet('exemples'))[s]}`; if (ecoute === s) await essai.play(); } catch { if (ecoute === s) { fini(); b.textContent = 'Réessayer'; } } } }, 'Écouter'), moi = N.cle === k && g === g0; B.push(b);
+    const c = h('button', { onclick: () => { ep.narrateur = g; ep.timbre = k; $('voixdlg').close(); frame(); changed(true); } }, moi ? 'Choisie' : 'Choisir'); c.setAttribute('aria-pressed', moi);
+    return h('div', { className: 'timbre' }, h('p', {}, h('strong', {}, v.nom), h('small', {}, `Voix ${v.note}${MEILLEURE[g] === k ? '. Conseillée' : ''}`)), b, c); })]));
+}
+$('voix').onclick = voix; $('voixfermer').onclick = () => $('voixdlg').close(); $('voixdlg').onclose = () => { essai.pause(); ecoute = null; };
 async function supprimer() {
   const id = ep.id; if (!await ask('Supprimer cet épisode et ses enregistrements ?')) return; clearTimeout(timer); dirty = false; await saving.catch(() => {});
   const b = `tele/${id}`, all = await recordings(b); for (const [k, v] of Object.entries(all)) { await clearRec(b, k, v); await dbCall((db) => db.doc(`${b}/voix/${k}`).delete()); } await dbCall((db) => db.doc(b).delete()); const l = await episodes(); await open(l[0].id);
@@ -98,7 +110,7 @@ function list() { $('list').replaceChildren(...ep.repliques.map((r, i) => { cons
 const area = (o, k, label, rows = 3) => { const e = h('textarea', { rows, dir: 'auto', lang: langue(ep), value: o[k] ?? '' }); e.oninput = () => put(o, k, e.value); return field(label, e); };
 function panel() {
   const P = $('panel'), r = ep.repliques[sel];
-  if (!r) return P.replaceChildren(h('h2', {}, 'Titre et description'), area(ep, 'titre', 'Titre', 2), h('div', { className: 'deux' }, field('Langue', choix(LANGUES, langue(ep), (v) => { ep.langue = v; frame(); changed(true); })), field('Voix', choix(QUI, ep.narrateur ?? 'homme', (v) => { ep.narrateur = v; changed(); }))), h('p', { className: 'hint' }, 'La langue change la voix et l’affichage. Elle ne traduit pas le texte. Voix françaises de la page : SIWIS (CC BY 4.0) et UPMC Pierre (CC BY-SA 4.0).'), area(ep, 'description', 'Description pour la publication'), h('p', { className: 'hint' }, 'Les épisodes au jardin peuvent aussi être produits par MyNichePilot : déposez le fichier dans son dossier « episodes ». Les autres décors n’existent qu’ici.'), h('button', { onclick: guard(() => save(`${ep.id}.json`, JSON.stringify(ep, null, 2))) }, 'Télécharger le scénario'), h('h2', {}, 'Supprimer'), h('button', { className: 'quiet', disabled: ep.id === DEMO, onclick: guard(supprimer) }, 'Supprimer cet épisode'));
+  if (!r) return P.replaceChildren(h('h2', {}, 'Titre et description'), area(ep, 'titre', 'Titre', 2), h('div', { className: 'deux' }, field('Langue', choix(LANGUES, langue(ep), (v) => { ep.langue = v; frame(); changed(true); })), field('Voix', h('button', { onclick: () => voix() }, `${narrateur(ep).nom}. Changer`))), h('p', { className: 'hint' }, 'La langue change la voix et l’affichage. Elle ne traduit pas le texte. Voix françaises provisoires de la page : SIWIS (CC BY 4.0) et UPMC Pierre (CC BY-SA 4.0).'), area(ep, 'description', 'Description pour la publication'), h('p', { className: 'hint' }, 'Les épisodes au jardin peuvent aussi être produits par MyNichePilot : déposez le fichier dans son dossier « episodes ». Les autres décors n’existent qu’ici.'), h('button', { onclick: guard(() => save(`${ep.id}.json`, JSON.stringify(ep, null, 2))) }, 'Télécharger le scénario'), h('h2', {}, 'Supprimer'), h('button', { className: 'quiet', disabled: ep.id === DEMO, onclick: guard(supprimer) }, 'Supprimer cet épisode'));
   const L = ep.repliques, move = (d) => () => { L.splice(sel, 1); sel += d; L.splice(sel, 0, r); changed(true); }, acts = r.actions ?? [];
   const setAct = (i) => (v) => { const a = [...acts]; if (v) a[i] = v; else a.splice(i, 1); put(r, 'actions', a.filter(Boolean).length ? a.filter(Boolean) : undefined, true); };
   const voix = area(r, 'voix', 'Texte de la réplique'), ta = voix.querySelector('textarea'); const redo = () => { delete r.verifie; const c = P.querySelector('#verif input'); if (c) c.checked = false; };
@@ -109,7 +121,7 @@ function panel() {
   const send = guard(async (blob) => { status('Nettoyage de l’enregistrement…'); const b = base(); await flush(); await saveRec(b, r.id, blob); await refresh(); panel(); });
   const m = h('button', {}, rec ? 'Arrêter' : 'Enregistrer ma voix'); m.onclick = guard(async () => { if (rec) return rec.stop(); pause(); let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { throw new Error('Micro inaccessible. Autorisez-le, ouvrez la page dans Safari ou Chrome, ou importez un fichier audio.'); } const a = []; rec = new MediaRecorder(st); rec.ondataavailable = (e) => a.push(e.data); rec.onstop = () => { st.getTracks().forEach((t) => t.stop()); rec = null; m.textContent = 'Enregistrer ma voix'; send(new Blob(a)); }; rec.start(); m.textContent = 'Arrêter'; });
   const file = h('input', { type: 'file', accept: 'audio/*' }); file.onchange = () => file.files[0] && send(file.files[0]);
-  out.push(h('fieldset', {}, h('legend', {}, 'Voix'), h('p', { className: 'hint' }, mine ? 'Votre enregistrement est utilisé.' : prev?.kind === 'edge' ? 'Voix naturelle.' : 'Voix de synthèse de la page.'), h('div', { className: 'row' }, m, mine ? h('button', { className: 'quiet', onclick: guard(async () => { if (!await ask('Supprimer votre enregistrement ?')) return; const b = base(), all = await recordings(b), old = all[r.id]; await dbCall((db) => db.doc(`${b}/voix/${r.id}`).delete()); delete all[r.id]; clearRec(b, r.id, old).catch(() => {}); await refresh(); panel(); }) }, 'Supprimer') : null), field('Ou importer un fichier audio', file)));
+  out.push(h('fieldset', {}, h('legend', {}, 'Voix'), h('p', { className: 'hint' }, mine ? 'Votre enregistrement est utilisé.' : prev?.kind === 'edge' ? 'Voix naturelle.' : 'Voix provisoire de la page.'), h('div', { className: 'row' }, m, mine ? h('button', { className: 'quiet', onclick: guard(async () => { if (!await ask('Supprimer votre enregistrement ?')) return; const b = base(), all = await recordings(b), old = all[r.id]; await dbCall((db) => db.doc(`${b}/voix/${r.id}`).delete()); delete all[r.id]; clearRec(b, r.id, old).catch(() => {}); await refresh(); panel(); }) }, 'Supprimer') : null), field('Ou importer un fichier audio', file)));
   const jour = h('input', { type: 'number', min: 0, max: 9999, value: r.jour ?? '' }); jour.oninput = () => put(r, 'jour', jour.value === '' ? undefined : +jour.value); const same = 'Comme avant';
   const et = h('input', { dir: 'auto', value: r.etiquette ?? '', placeholder: langue(ep) === 'fr' ? 'Des années plus tard' : 'بعد سنين' }); et.oninput = () => put(r, 'etiquette', et.value);
   const ici = decorOf(sel), sceneBox = scene(r, ici);
@@ -193,6 +205,6 @@ async function episodes() { const q = await dbCall((db) => db.collection('tele')
 $('episodes').onchange = guard(async () => { if (!$('episodes').value) { $('episodes').value = ep.id; return nouveau(); } try { await open($('episodes').value); } catch (e) { $('episodes').value = ep.id; throw e; } });
 $('vide').onclick = async () => {
   if (stop) return; const id = `ep-${Date.now().toString(36)}`, l = $('ialangue').value;
-  try { if (dirty) await flush(); await dbCall((db) => db.doc(`tele/${id}`).set({ id, langue: l, narrateur: $('iavoix').value, style: $('iastyle').value === 'auto' ? 'tele' : $('iastyle').value, titre: l === 'fr' ? 'Nouvel épisode' : 'حلقة جديدة', description: '', hashtags: [], repliques: [{ id: 'r1', voix: '', decor: 'rue', lumiere: 'jour', cadre: 'large', acteurs: [], objets: [] }] })); await episodes(); $('iadlg').close(); await open(id); $('panel').querySelector('textarea')?.focus(); } catch (x) { $('iaerr').textContent = x.message; }
+  try { if (dirty) await flush(); await dbCall((db) => db.doc(`tele/${id}`).set({ id, langue: l, narrateur: $('iavoix').value, timbre: MEILLEURE[$('iavoix').value], style: $('iastyle').value === 'auto' ? 'tele' : $('iastyle').value, titre: l === 'fr' ? 'Nouvel épisode' : 'حلقة جديدة', description: '', hashtags: [], repliques: [{ id: 'r1', voix: '', decor: 'rue', lumiere: 'jour', cadre: 'large', acteurs: [], objets: [] }] })); await episodes(); $('iadlg').close(); await open(id); $('panel').querySelector('textarea')?.focus(); } catch (x) { $('iaerr').textContent = x.message; }
 };
 guard(async () => { await Promise.all(['سلام', 'Aé'].map((x) => document.fonts.load('800 40px "Cairo Tele"', x))); const l = await episodes(); await open(l[0].id); })();

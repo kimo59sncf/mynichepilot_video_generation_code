@@ -9,7 +9,7 @@
 <nav aria-label="Répliques"><button id="ia2" class="tel">+ Nouvel épisode</button><button id="reglages">Titre et description</button><div id="list"></div><button id="add">Ajouter une réplique</button></nav>
 <section class="stage"><canvas id="cv" width="720" height="1280" class="tall" aria-label="Aperçu de l’épisode"></canvas>
 <div class="transport"><button id="play">Lire</button><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position"><output id="time">0:00 / 0:00</output></div>
-<button id="style"></button><p class="hint" id="styleaide3d" hidden>Cet appareil n’affiche pas la 3D : l’épisode est dessiné à plat.</p>
+<button id="style"></button><button id="voix"></button><p class="hint" id="voixaide" hidden>Voix provisoire de la page : la voix naturelle de ce texte n’est pas encore prête.</p><p class="hint" id="styleaide3d" hidden>Cet appareil n’affiche pas la 3D : l’épisode est dessiné à plat.</p>
 <div id="progress" hidden><progress id="bar" max="1" value="0"></progress><span id="pct"></span></div></section>
 <aside id="panel" aria-label="Réglages"></aside>
 </main>
@@ -27,5 +27,6 @@
 <dialog id="styledlg" aria-labelledby="styletitre"><div class="tete"><h2 id="styletitre">Choisissez un style</h2><button id="stylefermer">Fermer</button></div>
 <div class="onglets" id="vues"><button id="vueex" aria-pressed="true">Exemples animés</button><button id="vuemoi" aria-pressed="false">Avec mon épisode</button></div>
 <p class="hint" id="styleaide"></p><div id="styles"></div></dialog>
+<dialog id="voixdlg" aria-labelledby="voixtitre"><div class="tete"><h2 id="voixtitre">Choisissez une voix</h2><button id="voixfermer">Fermer</button></div><p class="hint">Écoutez, puis choisissez. La voix lit tout l’épisode, sauf les répliques que vous avez enregistrées.</p><div id="timbres"></div></dialog>
 <audio id="audio" preload="auto"></audio><script type="module" src="tele.js"></script>
 </body></html>

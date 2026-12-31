@@ -9,7 +9,7 @@ test('une réponse abîmée est nettoyée et reste dessinable', () => {
   const raw = { decors: { bus: { nom: 'Bus', sol: 'red', formes: [{ f: 'rect', x: 'a', y: null, w: -5, h: 1e9, c: 'x' }, { f: 'poly', pts: [1, 2, 3] }, { f: 'script' }, null, { f: 'ligne', pts: [[0, 0], [5, 9]], c: '#112233' }] }, vide: { formes: [] }, __proto__x: 1 }, objets: 'non', personnages: { ali: { role: 'dragon', coiffe: 3 } } }, m = monde(raw);
   assert.deepEqual(Object.keys(m.decors), ['bus']); assert.equal(m.decors.bus.formes.length, 2); assert.equal(m.personnages.ali.role, 'homme');
   const L = repliques([{ voix: 'أ', decor: 'constructor', acteurs: [{ qui: 'ali', x: 9999, action: 'vole' }, { qui: 'ali' }, { qui: 'toString' }], objets: [{ quoi: 'x' }, { quoi: 'chat', x: 1, y: 0, taille: 99 }] }, { voix: '' }, 5], m, '');
-  assert.equal(L.length, 1); assert.equal(L[0].decor, 'rue'); assert.deepEqual(L[0].acteurs, [{ qui: 'ali', x: 260, action: 'debout', vers: 'droite' }]); assert.equal(L[0].objets[0].taille, 5);
+  assert.equal(L.length, 1); assert.equal(L[0].decor, 'rue'); assert.deepEqual(L[0].acteurs, [{ qui: 'ali', x: 260, action: 'debout', vers: 'droite' }]); assert.equal(L[0].objets[0].taille, 1);
   const { tl, total } = timeline({ repliques: L }, [2]), c = createCanvas(1280, 720); createTele(createCanvas, '16x9', m)(c.getContext('2d'), tl, total, 2);
 });
 test('tous les décors, objets et gestes se dessinent', () => {

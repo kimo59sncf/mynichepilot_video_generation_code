@@ -46,5 +46,5 @@ Une citation doit figurer mot pour mot dans le texte collé et reste bloquée ta
 ## Langues et voix (version en ligne)
 
 Arabe ou français, voix d'homme ou de femme (`engine/parole.js`). La page calcule elle-même une voix Piper : Kareem en arabe,
-SIWIS (CC BY 4.0) et UPMC Pierre (CC BY-SA 4.0) en français. `node tools/voix-naturelles.js episode.json` prépare à la place les voix
-Edge, plus naturelles ; la page les utilise quand toutes les répliques non enregistrées en ont une.
+SIWIS (CC BY 4.0) et UPMC Pierre (CC BY-SA 4.0) en français : c'est la voix provisoire. Le bouton « Voix » propose des voix naturelles
+(`TIMBRES`), utilisées quand toutes les répliques non enregistrées sont préparées par `node tools/voix-naturelles.js --toutes episode.json`.

@@ -1,7 +1,13 @@
-// Prépare les voix naturelles (Edge) d'épisodes du studio en ligne : node tools/voix-naturelles.js episode.json [...]
-// Les fichiers vont dans out/en-ligne/voix/pretes ; il reste à les envoyer avec liste.json. Le texte des répliques est envoyé au service de Microsoft.
-import fs from 'node:fs'; import path from 'node:path'; import { OUT } from './paths.js'; import { edgeVoice } from './edge-voice.js'; import { lineKey } from '../enligne/cle.js'; import { langue, narrateur, parle } from '../engine/parole.js';
-const D = path.join(OUT, 'en-ligne/voix/pretes'), L = path.join(D, 'liste.json'), keys = new Set(JSON.parse(fs.readFileSync(L, 'utf8'))), jobs = [];
-for (const f of process.argv.slice(2)) { const ep = JSON.parse(fs.readFileSync(f, 'utf8')), N = narrateur(ep); for (const r of ep.repliques) { if (!r.voix?.trim()) continue; const k = lineKey({ who: N.cle, text: r.voix }); if (!keys.has(k)) { keys.add(k); jobs.push([k, parle(r.voix, langue(ep), ['hadith', 'ayah'].includes(r.type)), N]); } } }
-const work = async () => { for (let j; (j = jobs.shift());) { await edgeVoice(j[1], j[2].edge, 1 + j[2].rate / 100, path.join(D, `${j[0]}.mp3`)); console.log(`${j[0]}.mp3`); } };
-await Promise.all([1, 2, 3, 4].map(work)); fs.writeFileSync(L, JSON.stringify([...keys]));
+// Prépare les voix naturelles (Edge) d'épisodes du studio en ligne : node tools/voix-naturelles.js [--toutes] episode.json [...]
+// --toutes : dans chaque voix au choix, sinon seulement la voix de l'épisode. Le texte des répliques est envoyé au service de Microsoft.
+// Résultat dans out/en-ligne/voix/pretes : voix-<nom>.json (sons), exemples.json, paquets.json (liste). À envoyer avec la page.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { OUT } from './paths.js'; import { edgeVoice } from './edge-voice.js'; import { lineKey } from '../enligne/cle.js'; import { EXEMPLE, TIMBRES, langue, narrateur, parle } from '../engine/parole.js';
+const D = path.join(OUT, 'en-ligne/voix/pretes'), lire = (f) => { try { return JSON.parse(fs.readFileSync(path.join(D, f), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; } }, P = {}, jobs = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voix-')), A = process.argv.slice(2);
+const veut = (f, k, text, N) => { P[f] ??= lire(f); if (!P[f][k]) { P[f][k] = 'attente'; jobs.push({ f, k, text, N }); } };
+for (const l of ['ar', 'fr']) for (const [g, T] of Object.entries(TIMBRES[l])) for (const t of Object.keys(T)) veut('exemples.json', `${t}-${l}`, EXEMPLE[l], narrateur({ langue: l, narrateur: g, timbre: t }));
+for (const f of A.filter((x) => x !== '--toutes')) { const ep = JSON.parse(fs.readFileSync(f, 'utf8')), l = langue(ep), V = A.includes('--toutes') ? Object.entries(TIMBRES[l]).flatMap(([g, T]) => Object.keys(T).map((t) => narrateur({ langue: l, narrateur: g, timbre: t }))) : [narrateur(ep)]; for (const N of V) for (const r of ep.repliques) if (r.voix?.trim()) { const text = parle(r.voix, l, ['hadith', 'ayah'].includes(r.type)); veut(`voix-${N.cle}.json`, lineKey({ who: `${N.cle}-${l}`, text }), text, N); } }
+let n = 0, rate = 0; const total = jobs.length;
+const un = async (j) => { const out = path.join(tmp, `${j.k}-${j.N.cle}.mp3`); for (let e = 1; ; e++) try { await edgeVoice(j.text, j.N.edge, 1 + j.N.rate / 100, out); P[j.f][j.k] = fs.readFileSync(out).toString('base64'); n++; return; } catch (x) { if (e === 4) { delete P[j.f][j.k]; rate++; return console.error(j.N.nom, x.message); } await new Promise((ok) => setTimeout(ok, 600 * e)); } };
+await Promise.all(Array.from({ length: 8 }, async () => { for (let j; (j = jobs.shift());) await un(j); }));
+fs.mkdirSync(D, { recursive: true }); for (const [f, o] of Object.entries(P)) fs.writeFileSync(path.join(D, f), JSON.stringify(o)); fs.rmSync(tmp, { recursive: true });
+fs.writeFileSync(path.join(D, 'paquets.json'), JSON.stringify(fs.readdirSync(D).filter((f) => f.startsWith('voix-')).flatMap((f) => Object.keys(lire(f))))); console.log(`${n} voix sur ${total}`); if (rate) process.exitCode = 1;
