@@ -42,7 +42,7 @@ const LOW = ['assis', 'sujud', 'dort'];
 export function drawPerson(p, c, P, g, x, dir, tn, y = FOOT) {
   const z = ROLES[c.role] ?? 1.5, kid = z < 1.1, K = [0, 0, 0], at = ([u, v]) => [x + dir * u * z, y - v * z], L = (pts, w, col) => p.limb(pts.map(at), w * z, col);
   const skin = tn(c.peau), top = tn(c.habit), low = tn(c.bas), shoe = tn([84, 54, 42]), R = kid ? 22 : 18.5, [hx, hy] = P.head, a = P.tilt[0], flat = LOW.includes(g);
-  p.oval(x + dir * (P.hip[0] + P.fA[0]) * .4 * z, y + 2, (flat ? 52 : 26) * z, 5 * z, mix(tn([40, 60, 50]), K, .2));
+  p.sol(x + dir * (P.hip[0] + P.fA[0]) * .4 * z, y + 2, (flat ? 52 : 26) * z, 5 * z, mix(tn([40, 60, 50]), K, .2));
   if (g === 'chaise') { const w = tn([128, 86, 54]); L([[-14, 34], [-14, 3]], 5, w); L([[14, 34], [14, 3]], 5, w); L([[-16, 36], [16, 36]], 7, w); L([[-16, 36], [-18, 92]], 5, w); }
   const arm = (e, h, dark) => { L([P.sh, e], 13.5, mix(top, K, dark + .22)); L([e, h], 11, mix(top, K, dark + .22)); L([P.sh, e], 10.5, mix(top, K, dark)); L([e, h], c.robe ? 9.5 : 8.5, c.robe ? mix(top, K, dark) : mix(skin, K, dark)); const d = Math.hypot(h[0] - e[0], h[1] - e[1]) || 1; L([[h[0] - (h[0] - e[0]) / d * 2, h[1] - (h[1] - e[1]) / d * 2], h], 9, mix(skin, K, dark)); };
   arm(P.eB, P.hB, .22);

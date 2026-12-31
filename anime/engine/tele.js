@@ -1,5 +1,5 @@
 // Style « Vieille télé » pour le navigateur : reprise fidèle de theme_tele.py (même format d'épisode, mêmes décors).
-import { SR } from './sound.js'; import { Pen, clamp, css, mix, sg } from './pinceau.js'; import { drawScene } from './scene.js';
+import { SR } from './sound.js'; import { Pen, clamp, css, mix, sg } from './pinceau.js'; import { drawScene } from './scene.js'; import { PenStyle, STYLES, matiere, styleDe } from './styles.js';
 export const FPS = 30, FORMATS = { '9x16': [720, 1280], '16x9': [1280, 720] };
 const GY = 545, SX = 850, FOOT = 587, PI = Math.PI;
 export const LIGHTS = { matin: [[92, 110, 160], [226, 160, 110], .85], jour: [[60, 128, 176], [150, 190, 190], 1], soir: [[70, 60, 110], [206, 120, 84], .72], nuit: [[10, 16, 40], [30, 40, 78], .42] };
@@ -49,7 +49,7 @@ function person(p, s, t, tn) {
   const { act, at, span } = s, z = 2.05, skin = tn([244, 226, 204]), tunic = tn([226, 140, 58]), pants = tn([52, 84, 132]), boot = tn([92, 56, 40]), K = [0, 0, 0];
   const walk = act === 'marche', x = 500 - (walk ? 300 * (1 - sg(at, 0, span * .85)) : 0), amp = walk && at < span * .84 ? 1 : 0, pour = act === 'arrose' ? sg(at, .25, .7) * (1 - sg(at, span - .4, span)) : 0;
   let up = { repos: .1, marche: .25, seme: .75, arrose: .55 + .4 * pour, salue: .95, reflechit: .5 }[act]; if (['salue', 'seme', 'reflechit'].includes(act)) up = .1 + (up - .1) * sg(at, 0, .5); if (act === 'salue') up += Math.sin(t * 6) * .04;
-  const ph = t * 9, st = Math.sin(ph) * 16 * amp, la = Math.max(0, -Math.cos(ph)) * 7 * amp, lb = Math.max(0, Math.cos(ph)) * 7 * amp; p.rect(x - 60, FOOT - 6, 125, 14, tn([52, 100, 56]), 7);
+  const ph = t * 9, st = Math.sin(ph) * 16 * amp, la = Math.max(0, -Math.cos(ph)) * 7 * amp, lb = Math.max(0, Math.cos(ph)) * 7 * amp; p.ombre(x - 60, FOOT - 6, 125, 14, tn([52, 100, 56]), 7);
   for (const [hx, dx, l, c] of [[3, 4 - st, lb, mix(pants, K, .28)], [-2, -2 + st, la, pants]]) { p.limb([[x + hx * z, FOOT - 68 * z], [x + dx * z, FOOT - (9 + l) * z]], 13.5 * z, c); p.limb([[x + dx * z, FOOT - (5 + l) * z], [x + (dx + 9) * z, FOOT - (5 + l) * z]], 10 * z, boot); }
   const br = Math.sin(t * 2) * .6; p.rect(x - 15 * z, FOOT - (132 + br) * z, 30 * z, (76 + br) * z, tunic, 12 * z); p.rect(x - 15 * z, FOOT - 76 * z, 30 * z, 6 * z, mix(tunic, K, .35));
   const tilt = act === 'reflechit' ? 5 * sg(at, 0, .6) : 0; p.circle(x + tilt * z, FOOT - (160 + br - tilt * .4) * z, 18.5 * z, skin);
@@ -67,13 +67,14 @@ function person(p, s, t, tn) {
 export function createTele(mk, format, monde = {}) {
   const [W, H] = FORMATS[format], tall = H > W, A = mk(W, H), a = A.getContext('2d'), B = mk(W, H), b = B.getContext('2d'), S1 = mk(W >> 2, H >> 2), S2 = mk(W >> 4, H >> 4), O = mk(W, H), O2 = mk(W, H), o2 = O2.getContext('2d'), G = mk(W, H), g2 = G.getContext('2d');
   { const o = O.getContext('2d'), im = o.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const rx = x / (W / 2) - 1, ry = y / (H / 2) - 1, cx = Math.max(29 - x, x - (W - 30), 0), cy = Math.max(29 - y, y - (H - 30), 0), out = x < 5 || y < 5 || x > W - 6 || y > H - 6 || Math.hypot(cx, cy) > 24; im.data[(y * W + x) * 4 + 3] = out ? 255 : 255 * (1 - (y % 2 ? .905 : 1) * Math.max(.72, 1 - .18 * (.75 * rx * rx + .95 * ry * ry))); } o.putImageData(im, 0, 0); }
+  const st = styleDe(monde), S = st === 'tele' ? null : STYLES[st], calque = S && [mk(W, H), mk(W, H)], poser = S && matiere(mk, W, H, S), fond = (c) => css(S ? (S.fond ?? S.map)(c) : c), plume = (cx, cy, z, t) => (S ? new PenStyle(a, W, H, cx, cy, z, S, calque, t) : new Pen(a, W, H, cx, cy, z));
   const fr = monde.langue === 'fr', font = (px) => { a.font = `800 ${px}px "Cairo Tele", Cairo`; };
   const wrap = (t, w) => { const L = []; let cur = ''; for (const m of t.split(/\s+/)) { const n = cur ? `${cur} ${m}` : m; if (cur && a.measureText(n).width > w) { L.push(cur); cur = m; } else cur = n; } return [...L, cur]; };
-  const label = (t, x, y, px, col, stroke = 4) => { font(px); a.textAlign = 'center'; a.textBaseline = 'middle'; a.direction = fr ? 'ltr' : 'rtl'; a.lineJoin = 'round'; if (stroke) { a.lineWidth = stroke * 2; a.strokeStyle = 'rgb(10,16,24)'; a.strokeText(t, x, y); } a.fillStyle = css(col); a.fillText(t, x, y); };
+  const label = (t, x, y, px, col, stroke = 4) => { font(px); a.textAlign = 'center'; a.textBaseline = 'middle'; a.direction = fr ? 'ltr' : 'rtl'; a.lineJoin = 'round'; if (stroke) { a.lineWidth = stroke * 2; a.strokeStyle = S?.texte?.s ? css(S.texte.s) : 'rgb(10,16,24)'; a.strokeText(t, x, y); } a.fillStyle = css(col); a.fillText(t, x, y); };
   function decor(tl, t, s) {
     const [top, bot, lu] = s.lum, tn = (c) => mix([8, 12, 30], c, .25 + .75 * lu), tree = Math.max(0, s.plant - 2), z = (tall ? 720 / 690 * (1 - .12 * tree) : 1 - .14 * tree) * (1 + (tall ? .3 : .5) * s.zoom);
-    const cx = (tall ? 690 : 640) + (SX - 750) * s.zoom * (tall ? .4 : .75), cy = (tall ? GY - 120 : 360) + (GY - 473) * s.zoom * (tall ? 0 : 1) - 60 * tree, p = new Pen(a, W, H, cx, cy, z), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z, r = s.r;
-    const gr = a.createLinearGradient(0, 0, 0, Math.max(1, hz)); gr.addColorStop(0, css(top)); gr.addColorStop(1, css(bot)); a.fillStyle = gr; a.fillRect(0, 0, W, H); sky(tl, t, s, p, cx, y0, z);
+    const cx = (tall ? 690 : 640) + (SX - 750) * s.zoom * (tall ? .4 : .75), cy = (tall ? GY - 120 : 360) + (GY - 473) * s.zoom * (tall ? 0 : 1) - 60 * tree, p = plume(cx, cy, z, t), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z, r = s.r;
+    const gr = a.createLinearGradient(0, 0, 0, Math.max(1, hz)); gr.addColorStop(0, fond(top)); gr.addColorStop(1, fond(bot)); a.fillStyle = gr; a.fillRect(0, 0, W, H); sky(tl, t, s, p, cx, y0, z);
     ground(p, s, t, tn, lu);
   }
   function sky(tl, t, s, p, cx, y0, z) {
@@ -91,22 +92,23 @@ export function createTele(mk, format, monde = {}) {
     for (let x = -388; x < 1060; x += 58) p.rect(x, GY - 62, 15, 66, tn([196, 150, 102]), 5); p.rect(-400, GY - 46, 1462, 9, tn([172, 126, 82])); p.rect(-400, GY, 2100, 900, tn([78, 140, 74]));
     for (let k = 0; k < 170; k++) { const x = (k * 137) % 1900 - 300, y = GY + 10 + (k * 53) % 520; p.limb([[x, y], [x + 3, y - 9]], 2, tn([112, 176, 92])); }
     p.oval(SX, GY + 35, 135, 27, tn(s.act === 'arrose' ? [78, 48, 32] : [112, 72, 46])); for (let k = 0; k < 12; k++) p.circle(SX - 95 + k * 17, GY + 28 + (k * 7) % 18, 3, tn([146, 100, 66]));
-    plant(p, s, t, tn); person(p, s, t, tn);
+    p.groupe(SX - 230, GY - 400, 460, 450, () => plant(p, s, t, tn)); p.groupe(130, GY - 370, 760, 430, () => person(p, s, t, tn));
     if (s.bird) [[SX - 95, GY - 205], [SX + 70, GY - 262], [SX + 150, GY + 22]].forEach(([bx, by], k) => { let v = clamp(s.bird * 1.5 - k * .22); v = v * v * (3 - 2 * v); bird(p, bx - (1 - v) * 640, by - (1 - v) * 160 + (v >= 1 ? Math.sin(t * 6 + k) * 3 : 0), t + k, tn([[226, 226, 232], [120, 170, 220], [232, 190, 110]][k]), v < 1); });
-    a.fillStyle = 'rgba(0,0,0,.16)'; a.fillRect(0, 0, W, H);
+    if (!S) { a.fillStyle = 'rgba(0,0,0,.16)'; a.fillRect(0, 0, W, H); }
   }
   function texts(s, t) {
     const r = s.r, holy = r.type !== 'recit';
     if (r.etiquette || s.day > 1) { const T = r.etiquette || (fr ? `Jour ${s.day}` : '') || `اليوم ${String(s.day).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])}`, y = tall ? 110 : 48; font(30); const w = Math.max(200, a.measureText(T).width + 48); a.fillStyle = 'rgb(12,20,30)'; a.beginPath(); a.moveTo(72, y); a.arcTo(60 + w, y, 60 + w, y + 58, 12); a.arcTo(60 + w, y + 58, 60, y + 58, 12); a.arcTo(60, y + 58, 60, y, 12); a.arcTo(60, y, 60 + w, y, 12); a.fill(); label(T, 60 + w / 2, y + 30, 30, WHITE, 0); }
     if (t < r.t0 - .05 || t > r.t1 + .4) return;
     const fs = tall ? (holy ? 46 : 44) : 46, lh = fs * 1.55; font(fs); const rows = wrap(r.texte, W * (tall ? .84 : .86)); let cy = H * (tall ? .775 : .905) - (rows.length - 1) * lh / 2 * (tall ? 1 : 2);
-    if (holy && r.source) { cy -= tall ? 0 : 30; label(r.source, W / 2, cy + rows.length * lh - lh * .1, 25, WHITE, 3); } rows.forEach((x, k) => label(x, W / 2, cy + k * lh, fs, holy ? GOLD : WHITE));
+    if (holy && r.source) { cy -= tall ? 0 : 30; label(r.source, W / 2, cy + rows.length * lh - lh * .1, 25, S?.texte?.s ? S.texte.c : WHITE, 3); } const T = S?.texte; if (T?.boite) rows.forEach((x, k) => { font(fs); const w = a.measureText(x).width + 34; a.fillStyle = css(T.boite); a.fillRect(W / 2 - w / 2, cy + (k - .5) * lh + 3, w, lh - 6); }); rows.forEach((x, k) => label(x, W / 2, cy + k * lh, fs, T ? (holy ? T.o : T.c) : holy ? GOLD : WHITE, T?.boite ? 0 : 4));
   }
   // ctx reçoit l'image finie, à sa propre taille.
   return function draw(ctx, tl, total, t) {
-    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (s.r.decor && s.r.decor !== 'jardin') drawScene({ a, W, H, tall, tl, t, s, monde, sky }); else decor(tl, t, s);
+    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (s.r.decor && s.r.decor !== 'jardin') drawScene({ a, W, H, tall, tl, t, s, monde, sky, plume, S, fond }); else decor(tl, t, s);
     if (s.i && (s.q.decor ?? 'jardin') !== (s.r.decor ?? 'jardin')) { const k = 1 - (t - s.start) / .3; if (k > 0) { a.fillStyle = `rgba(0,0,0,${k})`; a.fillRect(0, 0, W, H); } }
-    texts(s, t);
+    if (S) poser(a); texts(s, t);
+    if (S) { const k = clamp(Math.min(t / .5, (total - t) / .6)); if (k < 1) { a.fillStyle = `rgba(0,0,0,${1 - k})`; a.fillRect(0, 0, W, H); } ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(A, 0, 0, ctx.canvas.width, ctx.canvas.height); return; }
     b.globalCompositeOperation = 'source-over'; b.fillStyle = '#000'; b.fillRect(0, 0, W, H);
     [['#f00', 2], ['#0f0', 0], ['#00f', -2]].forEach(([col, dx]) => { o2.globalCompositeOperation = 'copy'; o2.drawImage(A, dx, 0); o2.globalCompositeOperation = 'multiply'; o2.fillStyle = col; o2.fillRect(0, 0, W, H); b.globalCompositeOperation = 'lighter'; b.drawImage(O2, 0, 0); });
     // Le halo s'ajoute après l'assombrissement des bords : sinon les tons clairs saturent et jaunissent.

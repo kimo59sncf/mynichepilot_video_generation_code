@@ -4,6 +4,7 @@ import { GESTES } from './engine/personnage.js';
 import { LANGUES, langue, narrateur, parle } from './engine/parole.js';
 import { ecrire, redessiner, chercher, iaPrete } from './engine/ia.js';
 import { ACTIONS, FORMATS, FPS, LIGHTS, PLANTS, ZOOMS, createTele, strip, timeline, validate } from './engine/tele.js';
+import { STYLES, styleDe } from './engine/styles.js';
 import { SR, wavBytes } from './engine/sound.js';
 import { hash, lineKey } from './cle.js';
 import { ask, cache, caller, canvas, clearRec, dbCall, decode, encode, json, onStatus, recorded, recordings, save, saveRec, speak, status } from './commun.js';
@@ -52,7 +53,18 @@ async function refresh() {
 // ---- aperçu
 const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 function paint() { if (!prev) return; draw(ctx, prev.tl, prev.total, pos); $('seek').value = pos; $('time').textContent = `${clock(pos)} / ${clock(prev.total)}`; }
-function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); draw = createTele(canvas, f, ep); paint(); }
+function frame() { const f = $('format').value, [w, h] = FORMATS[f]; Object.assign($('cv'), { width: w, height: h }); $('cv').classList.toggle('tall', h > w); rendre(); const l = []; draw = createTele(suivi(l), f, ep); rendre = () => l.forEach((c) => { c.width = c.height = 0; }); $('style').textContent = `Style : ${STYLES[styleDe(ep)].nom}`; paint(); }
+// Safari limite la mémoire des images : on libère celles d'un style avant d'en préparer un autre.
+let rendre = () => {}; const suivi = (l) => (w, h) => { const c = canvas(w, h); l.push(c); return c; };
+let vignettes = 0;
+async function styles() {
+  if (!prev) return; pause(); const n = ++vignettes, t = pos, tl = prev.tl, total = prev.total, e = ep, cards = Object.entries(STYLES).map(([k, s]) => { const c = h('canvas', { width: 448, height: 252 }), b = h('button', { onclick: () => habiller(k) }, c, s.nom); b.setAttribute('aria-pressed', styleDe(ep) === k); return { k, c, b }; });
+  $('styles').replaceChildren(...cards.map((x) => x.b)); $('styledlg').showModal();
+  for (const { k, c } of cards) { await new Promise((ok) => setTimeout(ok, 15)); if (n !== vignettes || !$('styledlg').open) return; const l = []; createTele(suivi(l), '16x9', { ...e, style: k })(c.getContext('2d'), tl, total, t); l.forEach((x) => { x.width = x.height = 0; }); }
+}
+function habiller(k) { $('styledlg').close(); if (styleDe(ep) === k) return; if (k === 'tele') delete ep.style; else ep.style = k; film = null; $('download').hidden = true; frame(); changed(true); }
+$('style').onclick = styles; $('stylefermer').onclick = () => $('styledlg').close();
+$('iastyle').append(...Object.entries(STYLES).map(([k, s]) => h('option', { value: k }, s.nom)));
 function loop() { if (!playing) return; pos = Math.min(audio.currentTime, prev.total - .05); paint(); requestAnimationFrame(loop); }
 function pause() { playing = false; audio.pause(); $('play').textContent = 'Lire'; }
 $('play').onclick = guard(async () => { if (playing) return pause(); if (!prev) return; if (pos > prev.total - .2) pos = 0; audio.currentTime = pos; await audio.play(); playing = true; $('play').textContent = 'Pause'; loop(); });
@@ -125,7 +137,7 @@ $('iadlg').oncancel = (e) => { if (stop) { e.preventDefault(); stop.abort(); } }
 $('iaform').onsubmit = async (ev) => {
   ev.preventDefault(); if (stop) return; const texte = $('iatexte').value.trim(); if (!texte) return $('iatexte').focus(); const moi = stop = new AbortController(); $('iago').disabled = true; $('iaerr').textContent = ''; const t0 = Date.now(); let note = 'Claude réfléchit'; const fini = () => { clearInterval(tick); $('iaetat').textContent = ''; stop = null; $('iago').disabled = false; }, tick = setInterval(() => { $('iaetat').textContent = `${note}… ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
   try {
-    const e = await ecrire({ genre: $('iagenre').value, langue: $('ialangue').value, narrateur: $('iavoix').value, texte, image: $('iaimage').value.trim(), minutes: +$('iaduree').value, signal: stop.signal, suivi: (m) => { note = m; } }), id = `ep-${Date.now().toString(36)}`; e.id = id;
+    const e = await ecrire({ genre: $('iagenre').value, langue: $('ialangue').value, narrateur: $('iavoix').value, texte, image: $('iaimage').value.trim(), minutes: +$('iaduree').value, signal: stop.signal, suivi: (m) => { note = m; } }), id = `ep-${Date.now().toString(36)}`; e.id = id; e.style = $('iastyle').value;
     if (dirty) await flush(); await dbCall((db) => db.doc(`tele/${id}`).set(e)); await episodes(); fini(); $('iadlg').close(); await open(id); if (ep.id === id && e.repliques.some((r) => cited(r))) show('Cet épisode contient une citation. Avant de fabriquer la vidéo, ouvrez chaque réplique citée, vérifiez le texte et la source, puis cochez la case.');
   } catch (x) { if (x.code !== 'cancelled') { if ($('iadlg').open && stop === moi) $('iaerr').textContent = x.message; else show(x.message); } } finally { if (stop === moi) fini(); }
 };
@@ -138,9 +150,9 @@ $('export').onclick = guard(async () => {
   if (making) return; show(); const bad = validate(ep); if (bad.length) throw new Error(bad.join('\n'));
   making = true; $('export').disabled = true; $('download').hidden = true; const j = { step: 'voix', done: 0, total: 1 }, t = setInterval(() => { $('progress').hidden = false; $('bar').value = j.done / j.total; $('pct').textContent = `${j.step === 'images' ? `Images : ${Math.floor(100 * j.done / j.total)} %` : j.step === 'montage' ? 'Montage' : 'Préparation'}. Gardez cette page ouverte.`; }, 300);
   try {
-    await flush(); await refresh(); if (prev.warning) throw new Error(prev.warning); const p = prev, id = ep.id, f = $('format').value, [w, h] = FORMATS[f], d = createTele(canvas, f, structuredClone(ep));
+    await flush(); await refresh(); if (prev.warning) throw new Error(prev.warning); const p = prev, id = ep.id, f = $('format').value, st = styleDe(ep), [w, h] = FORMATS[f], d = createTele(canvas, f, structuredClone(ep));
     const blob = await encode({ w: w * 1.5, h: h * 1.5, fps: FPS, total: Math.floor(p.total * FPS), sound: p.x, bitrate: 6e6, j, paint: (c, i) => d(c, p.tl, p.total, i / FPS) });
-    if (ep.id === id && prev === p) { film = { name: `tele_${id}_${f}.mp4`, blob }; $('download').hidden = false; }
+    if (ep.id === id && prev === p && styleDe(ep) === st) { film = { name: `tele_${id}_${f}.mp4`, blob }; $('download').hidden = false; }
     status('Vidéo prête');
   } finally { clearInterval(t); making = false; $('export').disabled = false; $('progress').hidden = true; }
 });
@@ -151,6 +163,6 @@ async function episodes() { const q = await dbCall((db) => db.collection('tele')
 $('episodes').onchange = guard(async () => { if (!$('episodes').value) { $('episodes').value = ep.id; return nouveau(); } try { await open($('episodes').value); } catch (e) { $('episodes').value = ep.id; throw e; } });
 $('vide').onclick = async () => {
   if (stop) return; const id = `ep-${Date.now().toString(36)}`, l = $('ialangue').value;
-  try { if (dirty) await flush(); await dbCall((db) => db.doc(`tele/${id}`).set({ id, langue: l, narrateur: $('iavoix').value, titre: l === 'fr' ? 'Nouvel épisode' : 'حلقة جديدة', description: '', hashtags: [], repliques: [{ id: 'r1', voix: '', decor: 'rue', lumiere: 'jour', cadre: 'large', acteurs: [], objets: [] }] })); await episodes(); $('iadlg').close(); await open(id); $('panel').querySelector('textarea')?.focus(); } catch (x) { $('iaerr').textContent = x.message; }
+  try { if (dirty) await flush(); await dbCall((db) => db.doc(`tele/${id}`).set({ id, langue: l, narrateur: $('iavoix').value, style: $('iastyle').value, titre: l === 'fr' ? 'Nouvel épisode' : 'حلقة جديدة', description: '', hashtags: [], repliques: [{ id: 'r1', voix: '', decor: 'rue', lumiere: 'jour', cadre: 'large', acteurs: [], objets: [] }] })); await episodes(); $('iadlg').close(); await open(id); $('panel').querySelector('textarea')?.focus(); } catch (x) { $('iaerr').textContent = x.message; }
 };
 guard(async () => { await Promise.all(['سلام', 'Aé'].map((x) => document.fonts.load('800 40px "Cairo Tele"', x))); const l = await episodes(); await open(l[0].id); })();

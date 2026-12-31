@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCanvas } from '../tools/canvas.js';
+import { createTele, timeline } from '../engine/tele.js';
+import { STYLES, styleDe } from '../engine/styles.js';
+const L = [{ voix: 'يوم', decor: 'rue', acteurs: [{ qui: 'garcon', x: 0, action: 'salue', vers: 'droite' }], objets: [{ quoi: 'chat', x: 90, y: 0 }] }, { voix: 'حديث', type: 'hadith', source: 'x', decor: 'jardin', actions: ['arrose'], plante: 'arbre' }];
+const image = (style, f = '16x9', t = 2) => { const { tl, total } = timeline({ repliques: L }, [2.4, 2.4]), c = createCanvas(320, 180), x = c.getContext('2d'); createTele(createCanvas, f, { style })(x, tl, total, t); return Buffer.from(x.getImageData(0, 0, 320, 180).data); };
+test('chaque style dessine les deux sortes de scènes, et sa propre image', () => { const seen = new Set(); for (const k of Object.keys(STYLES)) { for (const t of [2, 5]) { const b = image(k, '16x9', t); assert.ok(new Set(b).size > 20, k); if (t === 2) seen.add(b.toString('base64')); } assert.ok(image(k, '9x16').length); } assert.equal(seen.size, Object.keys(STYLES).length); });
+test('la même image revient à chaque lecture', () => { for (const k of ['carnet', 'papier', 'encre']) assert.ok(image(k).equals(image(k)), k); });
+test('un style inconnu revient à la vieille télé', () => { assert.equal(styleDe({}), 'tele'); assert.equal(styleDe({ style: 'constructor' }), 'tele'); assert.ok(image('inconnu').equals(image('tele'))); });
+test('les noms affichés sont tous différents', () => { const n = Object.values(STYLES).map((s) => s.nom); assert.equal(new Set(n).size, n.length); });

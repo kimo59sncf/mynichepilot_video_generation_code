@@ -1,6 +1,6 @@
 // Scènes libres : décor et objets décrits par des formes simples, plusieurs personnages qui se déplacent.
 // Repère : x = 0 au centre, y = 0 aux pieds, y monte. Le sol commence à y = 42. Un adulte mesure 260.
-import { Pen, clamp, css, mix, sg } from './pinceau.js';
+import { clamp, css, mix, sg } from './pinceau.js';
 import { FOOT, blend, drawPerson, pose } from './personnage.js';
 import { DECORS, OBJETS, PERSONNAGES } from './bibliotheque.js';
 export const FORMES = ['rect', 'oval', 'poly', 'ligne'], MOUVEMENTS = ['fixe', 'balance', 'flotte', 'traverse', 'tombe'];
@@ -35,20 +35,20 @@ export function place(s, t) {
   return out;
 }
 const focus = (r) => { const L = r.acteurs ?? []; return L.length ? clamp(L.reduce((n, c) => n + c.x, 0) / L.length, -160, 160) : 0; };
-export function drawScene({ a, W, H, tall, tl, t, s, monde, sky }) {
+export function drawScene({ a, W, H, tall, tl, t, s, monde, sky, plume, S, fond }) {
   const d = chooseDecor(monde, s.r.decor) ?? DECORS.rue, u = same(s) ? sg(t, s.start, s.start + 1.2) : 1, zm = same(s) ? s.zoom : { large: 0, proche: .5, plante: 1 }[s.r.cadre] ?? 0, lu0 = s.lum[2], lu = d.interieur ? Math.max(.78, lu0) : lu0, tn = (c) => mix([8, 12, 30], c, .25 + .75 * lu);
-  const F = focus(s.q) + (focus(s.r) - focus(s.q)) * u, z = (tall ? 1.2 : 1) * (1 + .4 * zm) * (1 + .025 * clamp((t - s.r.t0) / (s.r.t1 - s.r.t0))), cx = F * zm, cy = (tall ? GY - 120 : 360) + (tall ? 0 : 1) * (GY - 473) * zm, p = new Pen(a, W, H, cx, cy, z), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z;
-  if (d.interieur) { a.fillStyle = css(tn(hex(d.fond, [214, 196, 166]))); a.fillRect(0, 0, W, H); }
-  else { const g = a.createLinearGradient(0, 0, 0, Math.max(1, hz)); g.addColorStop(0, css(s.lum[0])); g.addColorStop(1, css(s.lum[1])); a.fillStyle = g; a.fillRect(0, 0, W, H); sky(tl, t, s, p, cx, y0, z);
+  const F = focus(s.q) + (focus(s.r) - focus(s.q)) * u, z = (tall ? 1.2 : 1) * (1 + .4 * zm) * (1 + .025 * clamp((t - s.r.t0) / (s.r.t1 - s.r.t0))), cx = F * zm, cy = (tall ? GY - 120 : 360) + (tall ? 0 : 1) * (GY - 473) * zm, p = plume(cx, cy, z, t), hz = p.p(0, GY)[1], y0 = cy - H / 2 / z;
+  if (d.interieur) { a.fillStyle = fond(tn(hex(d.fond, [214, 196, 166]))); a.fillRect(0, 0, W, H); }
+  else { const g = a.createLinearGradient(0, 0, 0, Math.max(1, hz)); g.addColorStop(0, fond(s.lum[0])); g.addColorStop(1, fond(s.lum[1])); a.fillStyle = g; a.fillRect(0, 0, W, H); sky(tl, t, s, p, cx, y0, z);
     if (d.fond) { const c = tn(hex(d.fond)), pts = [[-900, GY]]; for (let x = -900; x <= 900; x += 20) pts.push([x, GY - 70 * (.72 + .28 * Math.sin(x * .006 + 2))]); p.poly([...pts, [900, GY]], c); } }
   const sol = tn(hex(d.sol, [150, 134, 110])); p.rect(-1000, GY, 2000, 900, sol); p.rect(-1000, GY, 2000, d.interieur ? 9 : 5, mix(sol, [0, 0, 0], .25)); if (d.interieur) p.rect(-1000, GY - 12, 2000, 12, mix(tn(hex(d.fond)), [0, 0, 0], .22));
   shapes(p, d.formes, 0, FOOT, 1, tn, s);
   const at = t - s.start, len = s.r.t1 - s.start, things = (front) => (s.r.objets ?? []).forEach((o, i) => {
     if (!!o.devant !== front) return; const f = chooseObjet(monde, o.quoi); if (!f) return; let { x, y = 0 } = o, r = 0; const m = o.mouvement;
-    if (m === 'balance') r = Math.sin(t * 2 + i) * .09; if (m === 'flotte') y += Math.sin(t * 1.8 + i) * 9; if (m === 'traverse') x = -800 + 1600 * clamp(at / len); if (m === 'tombe') y += 420 * (1 - Math.min(1, at / .9)); if (y < 6 && y >= 0) p.oval(x, FOOT + 1, 26 * (o.taille ?? 1), 5 * (o.taille ?? 1), mix(sol, [0, 0, 0], .28));
-    shapes(p, f, x, FOOT - y, o.taille ?? 1, tn, s, r);
+    if (m === 'balance') r = Math.sin(t * 2 + i) * .09; if (m === 'flotte') y += Math.sin(t * 1.8 + i) * 9; if (m === 'traverse') x = -800 + 1600 * clamp(at / len); if (m === 'tombe') y += 420 * (1 - Math.min(1, at / .9)); if (y < 6 && y >= 0) p.sol(x, FOOT + 1, 26 * (o.taille ?? 1), 5 * (o.taille ?? 1), mix(sol, [0, 0, 0], .28));
+    const k = o.taille ?? 1; p.groupe(x - 130 * k, FOOT - y - 230 * k, 260 * k, 260 * k, () => shapes(p, f, x, FOOT - y, k, tn, s, r));
   });
   things(false);
-  for (const c of place(s, t)) { const who = choosePerso(monde, c.qui); if (!who) continue; const P = blend(pose(c.g0, t), pose(c.g, t), c.u), [hx, hy] = drawPerson(p, look(who), P, c.g, c.x, c.dir, tn); const o = c.tient && chooseObjet(monde, c.tient); if (o) shapes(p, o, hx, hy + 6, .7, tn, s); }
-  things(true); a.fillStyle = 'rgba(0,0,0,.14)'; a.fillRect(0, 0, W, H);
+  for (const c of place(s, t)) { const who = choosePerso(monde, c.qui); if (!who) continue; const P = blend(pose(c.g0, t), pose(c.g, t), c.u), o = c.tient && chooseObjet(monde, c.tient); p.groupe(c.x - 220, FOOT - 350, 440, 375, () => { const [hx, hy] = drawPerson(p, look(who), P, c.g, c.x, c.dir, tn); if (o) shapes(p, o, hx, hy + 6, .7, tn, s); }); }
+  things(true); if (!S) { a.fillStyle = 'rgba(0,0,0,.14)'; a.fillRect(0, 0, W, H); }
 }

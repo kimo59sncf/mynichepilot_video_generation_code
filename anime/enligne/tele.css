@@ -8,3 +8,5 @@ nav>button{margin-bottom:10px}.deux{display:grid;grid-template-columns:1fr 1fr;g
 #iaform label{display:block;margin:12px 0}#iaform label select{display:block;margin-top:4px;width:100%}
 .tel{display:none!important}@media(max-width:1000px){.tel{display:block!important}}#iadlg .row{flex-wrap:wrap}
 .shot{text-align:start}
+#style{margin-top:10px}#styledlg{width:min(760px,94vw)}#styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:12px;margin:12px 0}
+#styles button{display:block;padding:6px;text-align:center;line-height:1.3}#styles canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:5px;margin-bottom:6px}#styles [aria-pressed=true]{background:var(--sel);border-color:var(--deep);font-weight:700}
