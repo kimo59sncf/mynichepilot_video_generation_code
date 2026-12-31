@@ -1,5 +1,5 @@
 // Style « Vieille télé » pour le navigateur : reprise fidèle de theme_tele.py (même format d'épisode, mêmes décors).
-import { SR } from './sound.js'; import { Pen, clamp, css, mix, sg } from './pinceau.js'; import { drawScene } from './scene.js'; import { PenStyle, STYLES, matiere, styleDe } from './styles.js';
+import { SR } from './sound.js'; import { Pen, clamp, css, mix, sg } from './pinceau.js'; import { drawScene } from './scene.js'; import { drawVisuel } from './visuels.js'; import { PenStyle, STYLES, matiere, styleDe } from './styles.js';
 export const FPS = 30, FORMATS = { '9x16': [720, 1280], '16x9': [1280, 720] };
 const GY = 545, SX = 850, FOOT = 587, PI = Math.PI;
 export const LIGHTS = { matin: [[92, 110, 160], [226, 160, 110], .85], jour: [[60, 128, 176], [150, 190, 190], 1], soir: [[70, 60, 110], [206, 120, 84], .72], nuit: [[10, 16, 40], [30, 40, 78], .42] };
@@ -17,7 +17,7 @@ export function timeline(ep, dur) {
   ep.repliques.forEach((r, i) => {
     const d = dur[i] ?? Math.max(1.5, strip(r.voix).length / 11), cur = { ...prev, actions: ['repos'], oiseaux: false };
     for (const k of ['lumiere', 'plante', 'cadre', 'actions', 'oiseaux', 'jour', 'decor', 'acteurs', 'objets']) if (r[k] !== undefined) cur[k] = r[k];
-    out.push({ ...cur, t0: t, t1: t + d, type: r.type ?? 'recit', etiquette: r.etiquette, source: r.source, texte: r.texte || strip(r.voix) }); t += d + (r.pause ?? .55); prev = cur;
+    out.push({ ...cur, t0: t, t1: t + d, type: r.type ?? 'recit', etiquette: r.etiquette, source: r.source, texte: r.texte || strip(r.voix), visuel: r.visuel }); t += d + (r.pause ?? .55); prev = cur;
   });
   return { tl: out, total: t + 1.4 };
 }
@@ -68,6 +68,7 @@ export function createTele(mk, format, monde = {}) {
   const [W, H] = FORMATS[format], tall = H > W, A = mk(W, H), a = A.getContext('2d'), B = mk(W, H), b = B.getContext('2d'), S1 = mk(W >> 2, H >> 2), S2 = mk(W >> 4, H >> 4), O = mk(W, H), O2 = mk(W, H), o2 = O2.getContext('2d'), G = mk(W, H), g2 = G.getContext('2d');
   { const o = O.getContext('2d'), im = o.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const rx = x / (W / 2) - 1, ry = y / (H / 2) - 1, cx = Math.max(29 - x, x - (W - 30), 0), cy = Math.max(29 - y, y - (H - 30), 0), out = x < 5 || y < 5 || x > W - 6 || y > H - 6 || Math.hypot(cx, cy) > 24; im.data[(y * W + x) * 4 + 3] = out ? 255 : 255 * (1 - (y % 2 ? .905 : 1) * Math.max(.72, 1 - .18 * (.75 * rx * rx + .95 * ry * ry))); } o.putImageData(im, 0, 0); }
   const st = styleDe(monde), S = st === 'tele' ? null : STYLES[st], calque = S && [mk(W, H), mk(W, H)], poser = S && matiere(mk, W, H, S), fond = (c) => css(S ? (S.fond ?? S.map)(c) : c), plume = (cx, cy, z, t) => (S ? new PenStyle(a, W, H, cx, cy, z, S, calque, t) : new Pen(a, W, H, cx, cy, z));
+  const deux = (n) => Math.round(n).toString(16).padStart(2, '0'), cssDe = S && ((h) => `#${S.map([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))).map((x) => deux(clamp(x, 0, 255))).join('')}`), lieu = (r) => (r.visuel ? `visuel ${r.t0}` : r.decor ?? 'jardin');
   const fr = monde.langue === 'fr', font = (px) => { a.font = `800 ${px}px "Cairo Tele", Cairo`; };
   const wrap = (t, w) => { const L = []; let cur = ''; for (const m of t.split(/\s+/)) { const n = cur ? `${cur} ${m}` : m; if (cur && a.measureText(n).width > w) { L.push(cur); cur = m; } else cur = n; } return [...L, cur]; };
   const label = (t, x, y, px, col, stroke = 4) => { font(px); a.textAlign = 'center'; a.textBaseline = 'middle'; a.direction = fr ? 'ltr' : 'rtl'; a.lineJoin = 'round'; if (stroke) { a.lineWidth = stroke * 2; a.strokeStyle = S?.texte?.s ? css(S.texte.s) : 'rgb(10,16,24)'; a.strokeText(t, x, y); } a.fillStyle = css(col); a.fillText(t, x, y); };
@@ -105,8 +106,8 @@ export function createTele(mk, format, monde = {}) {
   }
   // ctx reçoit l'image finie, à sa propre taille.
   return function draw(ctx, tl, total, t) {
-    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (s.r.decor && s.r.decor !== 'jardin') drawScene({ a, W, H, tall, tl, t, s, monde, sky, plume, S, fond }); else decor(tl, t, s);
-    if (s.i && (s.q.decor ?? 'jardin') !== (s.r.decor ?? 'jardin')) { const k = 1 - (t - s.start) / .3; if (k > 0) { a.fillStyle = `rgba(0,0,0,${k})`; a.fillRect(0, 0, W, H); } }
+    const s = state(tl, t); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (s.r.visuel) drawVisuel({ a, W, H, tall, t, r: s.r, fr, S, fond, cssDe }); else if (s.r.decor && s.r.decor !== 'jardin') drawScene({ a, W, H, tall, tl, t, s, monde, sky, plume, S, fond }); else decor(tl, t, s);
+    if (s.i && lieu(s.q) !== lieu(s.r)) { const k = 1 - (t - s.start) / .3; if (k > 0) { a.fillStyle = `rgba(0,0,0,${k})`; a.fillRect(0, 0, W, H); } }
     if (S) poser(a); texts(s, t);
     if (S) { const k = clamp(Math.min(t / .5, (total - t) / .6)); if (k < 1) { a.fillStyle = `rgba(0,0,0,${1 - k})`; a.fillRect(0, 0, W, H); } ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(A, 0, 0, ctx.canvas.width, ctx.canvas.height); return; }
     b.globalCompositeOperation = 'source-over'; b.fillStyle = '#000'; b.fillRect(0, 0, W, H);

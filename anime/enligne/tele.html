@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio التربية السليمة</title><meta name="claude:search" content="Studio de dessin animé en arabe et en français au style de vieille télévision : un personnage plante, arrose et voit pousser son arbre. On colle un hadith, un script ou une idée et l’IA écrit l’épisode, dessine les décors et place les personnages ; on retouche, on enregistre ou on fait lire la voix, puis on fabrique une vidéo verticale ou en paysage. Éditeur de courts épisodes et de hadiths illustrés."><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tele.css"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio التربية السليمة</title><meta name="claude:search" content="Studio de vidéos animées en arabe et en français, pour tout sujet et tout public : histoires, documentaires, explications, enquêtes, conseils. Quinze styles de dessin, cartes, graphiques et images en relief. On colle une idée, un script ou un hadith et l’IA écrit l’épisode, dessine les décors et place les personnages ; on retouche, on enregistre ou on fait lire la voix, puis on fabrique une vidéo verticale ou en paysage. Éditeur d’épisodes illustrés."><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tele.css"></head>
 <body>
 <header><h1 lang="ar">التربية السليمة</h1>
 <label class="ep">Épisode <select id="episodes"></select></label><button id="ia" class="main">+ Nouvel épisode</button>
@@ -15,8 +15,9 @@
 </main>
 <dialog id="iadlg"><form id="iaform"><h2>Nouvel épisode</h2>
 <div class="deux"><label>Langue<select id="ialangue"><option value="ar">Arabe</option><option value="fr">Français</option></select></label><label>Voix<select id="iavoix"><option value="homme">Homme</option><option value="femme">Femme</option></select></label></div>
-<label>Style<select id="iastyle"></select></label>
-<label>Je colle<select id="iagenre"><option value="idee">Une idée</option><option value="hadith">Un hadith ou un verset</option><option value="script">Un script déjà écrit</option></select></label>
+<div class="deux"><label>Public<select id="iapublic"></select></label><label>Ton<select id="iaton"></select></label></div>
+<label>Style de dessin<select id="iastyle"><option value="auto">L’IA choisit</option></select></label>
+<label>Je colle<select id="iagenre"><option value="idee">Une idée ou un sujet</option><option value="hadith">Un hadith ou un verset</option><option value="script">Un script déjà écrit</option></select></label>
 <label>Votre texte<textarea id="iatexte" rows="6" dir="auto" maxlength="12000" required></textarea></label>
 <label>Décor et mouvements (facultatif)<textarea id="iaimage" rows="2" dir="auto" maxlength="2000" placeholder="Laissez vide : l’IA choisit"></textarea></label>
 <label>Durée<select id="iaduree"><option value="1">Environ 1 minute</option><option value="3">Environ 3 minutes</option><option value="6">Environ 6 minutes</option></select></label>

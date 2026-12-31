@@ -16,6 +16,10 @@ export const STYLES = {
   collage: { nom: 'Collage rétro', map: near(P('#ce9e54 #f8d5b5 #8c4845 #8a6f42 #60493b #c8acdd #f0703c #fcf4e6 #2b2422 #6fae9f #d9b9a0'), .82), ombre: [6, 8, .34], bord: 3.2, grain: .42 },
   theatre: { nom: 'Petit théâtre', map: near(P('#faf0e7 #646043 #5daa2a #538b34 #c31136 #bc682a #3b51b7 #393536 #a48a63 #d9b98a #7d5a3e #e8cfae'), .6), encre: [40, 34, 34], trait: 2.2, groupe: 4.5, vignette: .62, grain: .14 },
   journal: { nom: 'Journal imprimé', map: (c) => (gold(c) ? mix(c, [255, 219, 38], .8) : red(c) ? mix(c, [196, 62, 46], .5) : mix(mix([19, 19, 19], [255, 253, 247], lum(c) ** .85), [143, 180, 180], .16)), points: .5, contour: [255, 253, 247], groupe: 6, ombre: [7, 9, .3], ombreGroupe: true, grain: .12, texte: { c: [19, 19, 19], o: [19, 19, 19], s: null, boite: [255, 219, 38] } },
+  enquete: { nom: 'Enquête en noir', sombre: true, map: (c) => (red(c) ? mix(c, [214, 58, 48], .7) : mix([12, 14, 20], [226, 230, 238], .06 + .8 * lum(c) ** 1.25)), vignette: .75, halo: .1, grain: .34 },
+  parchemin: { nom: 'Parchemin', map: (c) => mix(mix([62, 38, 22], [240, 220, 178], lum(c) ** .8), c, .22), encre: [74, 46, 28], trait: 1.8, groupe: 3, bord: 1.2, vignette: .4, grain: .4 },
+  plan: { nom: 'Plan bleu', map: (c) => mix([24, 62, 122], [206, 226, 250], .06 + .26 * lum(c)), fond: () => [24, 62, 122], encre: [222, 236, 252], trait: 2, interne: 1.8, grain: .1, sansSol: true, texte: { c: [240, 246, 255], o: [255, 219, 120], s: [14, 38, 80] } },
+  luxe: { nom: 'Noir et or', sombre: true, map: (c) => mix([14, 12, 12], [232, 190, 104], .04 + .8 * lum(c) ** 1.7), halo: .16, vignette: .55, grain: .1 },
   violet: { nom: 'Crépuscule violet', map: near(P('#60275f #504b92 #eb1764 #ffd51b #27d699 #14345a #f6d9e6 #f0a07c #8a5bb0 #ff8f5c #2b1a47'), .72), halo: .22, vignette: .3 },
 };
 export const styleDe = (ep) => (Object.hasOwn(STYLES, ep?.style ?? '') ? ep.style : 'tele');

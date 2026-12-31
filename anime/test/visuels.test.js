@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCanvas } from '../tools/canvas.js';
+import { createTele, timeline } from '../engine/tele.js';
+import { VISUELS, nombresAbsents, propre } from '../engine/visuels.js';
+import { STYLES } from '../engine/styles.js';
+import { STYLE_AUTO, ecrire, repliques } from '../engine/ia.js';
+const D = { barres: { donnees: [{ nom: 'A', valeur: 3 }, { nom: 'B', valeur: 5 }] }, courbe: { donnees: [{ nom: '1', valeur: -2 }, { nom: '2', valeur: 4 }] }, parts: { donnees: [{ nom: 'A', valeur: 1 }, { nom: 'B', valeur: 2 }] }, carte: { trajet: true, donnees: [{ nom: 'Fès', lat: 34, lon: -5 }, { nom: 'مكة', lat: 21.4, lon: 39.8 }] }, chiffre: { valeur: 1250 }, dates: { donnees: [{ nom: '1901', texte: 'x' }, { nom: '1950', texte: 'y' }] }, phrase: {} };
+const image = (v, style, f = '16x9', langue = 'fr') => { const ep = { style, langue, repliques: [{ voix: 'un', visuel: v }] }, { tl, total } = timeline(ep, [3]), c = createCanvas(320, 180), x = c.getContext('2d'); createTele(createCanvas, f, ep)(x, tl, total, 3); return Buffer.from(x.getImageData(0, 0, 320, 180).data); };
+test('chaque image d’explication se dessine sans relief, dans les deux formats et les deux langues', () => { const seen = new Set(); for (const type of Object.keys(VISUELS)) { const v = propre({ type, titre: 'Titre', ...D[type] }); assert.ok(v, type); for (const s of ['tele', 'plan']) for (const f of ['16x9', '9x16']) assert.ok(new Set(image(v, s, f, f === '16x9' ? 'fr' : 'ar')).size > 15, type); seen.add(image(v, 'vif').toString('base64')); } assert.equal(seen.size, Object.keys(VISUELS).length); });
+test('les données incomplètes ou dangereuses sont refusées', () => { for (const v of [null, { type: 'constructor' }, { type: 'barres', donnees: [{ nom: 'A', valeur: 1 }] }, { type: 'barres', donnees: [{ nom: 'A', valeur: 'x' }, { nom: 'B', valeur: null }] }, { type: 'parts', donnees: [{ nom: 'A', valeur: 0 }, { nom: 'B', valeur: 0 }] }, { type: 'carte', donnees: [{ nom: 'A', lat: 95, lon: 0 }] }, { type: 'chiffre', valeur: '' }, { type: 'phrase' }]) assert.equal(propre(v), null, JSON.stringify(v)); });
+test('les nombres absents du texte sont signalés', () => { assert.deepEqual(nombresAbsents({ type: 'chiffre', valeur: 1250 }, 'il a fait 1 250 km'), []); assert.deepEqual(nombresAbsents({ type: 'chiffre', valeur: 12.5 }, 'environ ١٢٫٥ مليون'), []); assert.deepEqual(nombresAbsents({ type: 'chiffre', valeur: 7 }, 'sept'), [7]); const m = { decors: {}, objets: {}, personnages: {} }, f = (src) => repliques([{ voix: 'x', visuel: { type: 'chiffre', titre: 'km', valeur: 40 } }], m, src)[0]; assert.equal(f('40 km').chiffresAVoir, undefined); assert.equal(f('loin').chiffresAVoir, true); });
+test('l’IA reçoit le public, le ton et le choix du style, sans thème imposé', async () => {
+  let q; const rep = { style: 'enquete', titre: 'T', repliques: [{ voix: 'Un.', decor: 'bureau' }] }; globalThis.window = { claude: { use: () => ({ json: async (p) => { q = p; return rep; } }) } };
+  const o = { genre: 'idee', langue: 'fr', texte: 'une panne', minutes: 1, suivi() {} }, e = await ecrire({ ...o, pour: 'adultes', ton: 'enquete' }); assert.equal(e.style, 'enquete'); assert.match(q, /pour des adultes/); assert.match(q, /comme une enquête/); assert.doesNotMatch(q, /pour les enfants et leurs parents|التربية/);
+  assert.equal((await ecrire({ ...o, style: 'bd' })).style, 'bd'); assert.doesNotMatch(q, /celui qui va le mieux/); rep.style = 'constructor'; assert.equal((await ecrire(o)).style, 'tele'); delete globalThis.window;
+  assert.deepEqual(Object.keys(STYLE_AUTO).sort(), Object.keys(STYLES).sort());
+});
